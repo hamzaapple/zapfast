@@ -3282,18 +3282,22 @@ impl App {
     /// (`DockedRight` / `DockedLeft`), and Always-on-Top floating phone mode (`PinnedFloat`).
     fn apply_window_dock_mode(&mut self, mode: crate::appbar::WindowDockMode, ctx: &egui::Context) {
         use crate::appbar::WindowDockMode;
-        if self.window_dock == mode {
+        if mode == WindowDockMode::Normal
+            && self.window_dock == WindowDockMode::Normal
+            && !crate::appbar::is_currently_docked()
+        {
             return;
         }
         if self.window_dock == WindowDockMode::Normal {
-            let (cur_size, cur_pos) = ctx.input(|i| {
+            let (cur_size, cur_pos, is_max) = ctx.input(|i| {
                 let vp = i.viewport();
                 (
                     vp.inner_rect.map(|r| r.size()),
                     vp.outer_rect.map(|r| r.min),
+                    vp.maximized.unwrap_or(false),
                 )
             });
-            if let Some(size) = cur_size {
+            if !is_max && let Some(size) = cur_size {
                 self.window_restore_bounds = Some((size, cur_pos));
             }
         }

@@ -873,6 +873,12 @@ impl Shell {
             }
             if let Some(mode) = app.dock_apply_pending.take() {
                 let scale = ctx.pixels_per_point();
+                ctx.data_mut(|d| {
+                    d.insert_temp(
+                        egui::Id::unique("appbar-settle-until"),
+                        std::time::Instant::now() + std::time::Duration::from_millis(750),
+                    );
+                });
                 match mode {
                     zapfast::appbar::WindowDockMode::DockedRight => {
                         let ok = zapfast::appbar::dock(app.native_hwnd, true, 400.0, scale);
@@ -902,19 +908,21 @@ impl Shell {
                     }
                 }
             }
-            // If the user maximizes or minimizes a docked window, release the AppBar
-            // so the desktop work area is never left shrunk.
+            // If the user maximizes or minimizes a docked window (after settle grace),
+            // release the AppBar so the desktop work area is never left shrunk.
             if zapfast::appbar::is_currently_docked() {
-                let release = ctx.input(|i| {
-                    let vp = i.viewport();
-                    vp.maximized == Some(true) || vp.minimized == Some(true)
+                let settling = ctx.data(|d| {
+                    d.get_temp::<std::time::Instant>(egui::Id::unique("appbar-settle-until"))
+                        .is_some_and(|until| std::time::Instant::now() < until)
                 });
+                let release = !settling
+                    && ctx.input(|i| {
+                        let vp = i.viewport();
+                        vp.maximized == Some(true) || vp.minimized == Some(true)
+                    });
                 if release {
                     zapfast::appbar::undock();
                     app.window_dock = zapfast::appbar::WindowDockMode::Normal;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
-                        egui::WindowLevel::Normal,
-                    ));
                 }
             }
         }

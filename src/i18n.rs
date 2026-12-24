@@ -76,7 +76,7 @@ impl Locale {
     pub fn label(self) -> &'static str {
         match self {
             Self::English => "English",
-            Self::Arabic => "العربية",
+            Self::Arabic => "العربية — By Hamza",
             Self::PortugueseBrazil => "Português (Brasil)",
             Self::PortuguesePortugal => "Português (Portugal)",
             Self::German => "Deutsch",

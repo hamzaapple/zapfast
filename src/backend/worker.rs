@@ -5223,25 +5223,31 @@ impl Worker {
                 );
                 // whatsapp-rust skips automatic PDO resend for ViewOnce stubs by default;
                 // when open_view_once is enabled, wait briefly for our primary phone to save
-                // the view-once media, then request both PDO resend AND on-demand history sync
-                // (the same path that delivers View-Once media on re-link, without relinking!).
+                // the view-once media, then request both PDO resend AND FULL_HISTORY_SYNC_ON_DEMAND
+                // (the exact protocol that delivers View-Once media without relinking!).
                 if undecryptable.unavailable_type == wa_events::UnavailableType::ViewOnce
                     && self.open_view_once
                     && let Some(client) = self.connected_client()
                 {
                     let info = Arc::new(undecryptable.info.clone());
-                    let chat_jid = undecryptable.info.source.chat.clone();
                     let ts = undecryptable.info.timestamp.as_secs();
+                    let from_ts = ts.saturating_sub(300) as u64;
                     tokio::spawn(async move {
                         tokio::time::sleep(Duration::from_secs(2)).await;
-                        if let Err(err) = client.send_pdo_placeholder_resend_request(&info).await {
-                            log::debug!("view-once PDO resend request not accepted: {err}");
+                        match client.send_pdo_placeholder_resend_request(&info).await {
+                            Ok(()) => log::info!("view-once PDO resend sent for {}", info.id),
+                            Err(err) => log::info!("view-once PDO resend not accepted: {err}"),
                         }
-                        if let Err(err) = client
-                            .fetch_message_history(&chat_jid, "", false, ts + 60, 10)
+                        match client
+                            .request_full_history_sync(Some(from_ts), Some(1))
                             .await
                         {
-                            log::debug!("view-once on-demand history sync failed: {err}");
+                            Ok(req_id) => log::info!(
+                                "view-once full history sync on-demand sent (req={req_id}, from={from_ts})"
+                            ),
+                            Err(err) => {
+                                log::warn!("view-once full history sync on-demand failed: {err}")
+                            }
                         }
                     });
                 }
@@ -8616,16 +8622,54 @@ impl Worker {
             Command::FetchStatusMedia { id } => self.fetch_status_media(id),
             Command::FetchViewOnce {
                 chat,
-                id: _,
+                id,
                 timestamp,
             } => {
-                if let (Some(client), Some(jid)) = (self.connected_client(), Self::jid_of(&chat)) {
+                if let Some(client) = self.connected_client() {
+                    // Find a newer message in this chat to anchor `fetch_message_history`
+                    // (WhatsApp phones require a real anchor msg_id and slice backwards from it).
+                    let newer_anchor =
+                        self.archive
+                            .messages(&chat, None, 10)
+                            .ok()
+                            .and_then(|rows| {
+                                rows.into_iter()
+                                    .rev()
+                                    .find(|m| m.id != id && m.timestamp >= timestamp)
+                            });
+                    let jid = Self::jid_of(&chat);
+                    let from_ts = timestamp.saturating_sub(300).max(1) as u64;
                     tokio::spawn(async move {
-                        if let Err(err) = client
-                            .fetch_message_history(&jid, "", false, timestamp + 60, 15)
+                        if let (Some(jid), Some(anchor)) = (jid, newer_anchor) {
+                            match client
+                                .fetch_message_history(
+                                    &jid,
+                                    &anchor.id,
+                                    anchor.from_me,
+                                    anchor.timestamp,
+                                    10,
+                                )
+                                .await
+                            {
+                                Ok(req) => log::info!(
+                                    "view-once anchored history fetch sent (req={req}, anchor={})",
+                                    anchor.id
+                                ),
+                                Err(err) => {
+                                    log::warn!("view-once anchored history fetch failed: {err}");
+                                }
+                            }
+                        }
+                        match client
+                            .request_full_history_sync(Some(from_ts), Some(1))
                             .await
                         {
-                            log::warn!("manual view-once history fetch failed: {err}");
+                            Ok(req) => log::info!(
+                                "view-once manual full history sync sent (req={req}, from={from_ts})"
+                            ),
+                            Err(err) => {
+                                log::warn!("view-once manual full history sync failed: {err}");
+                            }
                         }
                     });
                 }
