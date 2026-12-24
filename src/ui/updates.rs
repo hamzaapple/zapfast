@@ -358,19 +358,16 @@ pub(crate) fn header_rect_id() -> egui::Id {
 
 /// The pane's header, as tall as the chat header and laid out as it is: a
 /// picture when the pane shows a person's posts, the title with a line
-/// under it, an optional Reshare button, and Close at the right. Returns
-/// `(close_clicked, reshare_clicked)`.
+/// under it, and Close at the right. Returns whether Close was clicked.
 fn header(
     app: &mut App,
     ui: &mut egui::Ui,
     person: Option<(&str, &str)>,
     title: &str,
     subtitle: Option<&str>,
-    show_reshare: bool,
-) -> (bool, bool) {
+) -> bool {
     let palette = app.palette;
     let mut close = false;
-    let mut reshare = false;
     let rect = Frame::new()
         .fill(palette.panel)
         .inner_margin(Margin::symmetric(14, 8))
@@ -390,10 +387,6 @@ fn header(
                         gettext(app.locale, "Close").as_ref(),
                     )
                     .clicked();
-                    if show_reshare {
-                        ui.add_space(6.0);
-                        reshare = reshare_button(ui, &palette, app.locale).clicked();
-                    }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         if let Some((name, id)) = person {
                             let picture = app.avatar(id);
@@ -453,48 +446,24 @@ fn header(
             palette.outline,
         );
     }
-    (close, reshare)
+    close
 }
 
-/// Compact accent pill button for resharing any status update (text, photo, or video).
-fn reshare_button(ui: &mut egui::Ui, palette: &Palette, locale: Locale) -> egui::Response {
-    let label = gettext(locale, "Reshare");
-    let galley =
-        ui.painter()
-            .layout_no_wrap(label.into_owned(), theme::semibold(12.5), palette.accent);
-    let pad_x = 11.0;
-    let icon_size = 14.0;
-    let gap = 5.0;
-    let size = vec2(pad_x * 2.0 + icon_size + gap + galley.size().x, 28.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+/// Circular WhatsApp-style Status Reshare icon button (bottom bar, matching the Like circle).
+fn reshare_circle_button(ui: &mut egui::Ui, palette: &Palette, locale: Locale) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::click());
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(gettext(locale, "Reshare to your status (works on any status)").as_ref());
+        .on_hover_text(gettext(locale, "Reshare status").as_ref());
     let fill = if response.hovered() {
-        palette.accent.gamma_multiply(0.24)
+        palette.surface_hover
     } else {
-        palette.accent.gamma_multiply(0.14)
+        palette.surface
     };
-    ui.painter().rect(
-        rect,
-        egui::CornerRadius::same(14),
-        fill,
-        egui::Stroke::new(1.0, palette.accent.gamma_multiply(0.5)),
-        egui::StrokeKind::Inside,
-    );
-    let icon_rect = Rect::from_min_size(
-        pos2(rect.left() + pad_x, rect.center().y - icon_size / 2.0),
-        Vec2::splat(icon_size),
-    );
-    theme::paint_icon(ui, Icon::Forward, icon_rect, icon_size, palette.accent);
-    ui.painter().galley(
-        pos2(
-            icon_rect.right() + gap,
-            rect.center().y - galley.size().y / 2.0,
-        ),
-        galley,
-        palette.accent,
-    );
+    ui.painter().circle_filled(rect.center(), 17.5, fill);
+    ui.painter()
+        .circle_stroke(rect.center(), 17.5, egui::Stroke::new(1.0, palette.outline));
+    theme::paint_icon(ui, Icon::Repeat2, rect, 18.0, palette.text);
     response
 }
 
@@ -548,21 +517,14 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
         status.content,
         Content::Text { .. } | Content::Image { .. } | Content::Video { .. }
     );
-    let (close, reshare) = header(
+    if header(
         app,
         ui,
         Some((&group.name, &group.sender)),
         &title,
         Some(&stamp),
-        can_reshare,
-    );
-    if close {
+    ) {
         app.actions.push(Action::CloseStatusViewer);
-    }
-    if reshare {
-        app.actions.push(Action::ReshareStatus {
-            id: status.id.clone(),
-        });
     }
     let mut actions = Vec::new();
     body(&palette, ui, |ui| {
@@ -578,8 +540,8 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
         };
         let footer_h = if !status.from_me {
             98.0
-        } else if !own_likes.is_empty() {
-            36.0
+        } else if !own_likes.is_empty() || can_reshare {
+            44.0
         } else {
             0.0
         };
@@ -632,40 +594,108 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
         }
         if !status.from_me {
             ui.add_space(8.0);
-            status_reply_bar(app, ui, &status, &mut actions);
-        } else if !own_likes.is_empty() {
+            status_reply_bar(app, ui, &status, can_reshare, &mut actions);
+        } else if !own_likes.is_empty() || can_reshare {
             ui.add_space(8.0);
-            ui.vertical_centered(|ui| {
-                let tooltip = own_likes
-                    .iter()
-                    .map(|(_, name, emoji)| format!("{emoji} {name}"))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let label = format!("{} {}", own_likes.len(), gettext(locale, "reactions"));
-                let resp = Frame::new()
-                    .fill(palette.surface)
-                    .stroke(egui::Stroke::new(1.0, palette.outline))
-                    .corner_radius(egui::CornerRadius::same(14))
-                    .inner_margin(Margin::symmetric(12, 4))
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            let heart = widgets::line(
-                                ui,
-                                "💚",
-                                theme::regular(15.0),
-                                palette.text,
-                                24.0,
-                                1,
-                            );
-                            let (hrect, _) =
-                                ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-                            heart.paint(ui, hrect.center() - heart.size() / 2.0, palette.text);
-                            widgets::rich_text(ui, &label, theme::medium(12.5), palette.text);
-                        });
-                    })
-                    .response;
-                resp.on_hover_text(tooltip);
+            ui.horizontal(|ui| {
+                ui.set_min_height(36.0);
+                if can_reshare {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if reshare_circle_button(ui, &palette, locale).clicked() {
+                            actions.push(Action::ReshareStatus {
+                                id: status.id.clone(),
+                            });
+                        }
+                        if !own_likes.is_empty() {
+                            ui.vertical_centered(|ui| {
+                                let tooltip = own_likes
+                                    .iter()
+                                    .map(|(_, name, emoji)| format!("{emoji} {name}"))
+                                    .collect::<Vec<_>>()
+                                    .join("\n");
+                                let label =
+                                    format!("{} {}", own_likes.len(), gettext(locale, "reactions"));
+                                let resp = Frame::new()
+                                    .fill(palette.surface)
+                                    .stroke(egui::Stroke::new(1.0, palette.outline))
+                                    .corner_radius(egui::CornerRadius::same(14))
+                                    .inner_margin(Margin::symmetric(12, 4))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 6.0;
+                                            let heart = widgets::line(
+                                                ui,
+                                                "💚",
+                                                theme::regular(15.0),
+                                                palette.text,
+                                                24.0,
+                                                1,
+                                            );
+                                            let (hrect, _) = ui.allocate_exact_size(
+                                                vec2(18.0, 18.0),
+                                                Sense::hover(),
+                                            );
+                                            heart.paint(
+                                                ui,
+                                                hrect.center() - heart.size() / 2.0,
+                                                palette.text,
+                                            );
+                                            widgets::rich_text(
+                                                ui,
+                                                &label,
+                                                theme::medium(12.5),
+                                                palette.text,
+                                            );
+                                        });
+                                    })
+                                    .response;
+                                resp.on_hover_text(tooltip);
+                            });
+                        }
+                    });
+                } else {
+                    ui.vertical_centered(|ui| {
+                        let tooltip = own_likes
+                            .iter()
+                            .map(|(_, name, emoji)| format!("{emoji} {name}"))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        let label = format!("{} {}", own_likes.len(), gettext(locale, "reactions"));
+                        let resp = Frame::new()
+                            .fill(palette.surface)
+                            .stroke(egui::Stroke::new(1.0, palette.outline))
+                            .corner_radius(egui::CornerRadius::same(14))
+                            .inner_margin(Margin::symmetric(12, 4))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 6.0;
+                                    let heart = widgets::line(
+                                        ui,
+                                        "💚",
+                                        theme::regular(15.0),
+                                        palette.text,
+                                        24.0,
+                                        1,
+                                    );
+                                    let (hrect, _) =
+                                        ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                                    heart.paint(
+                                        ui,
+                                        hrect.center() - heart.size() / 2.0,
+                                        palette.text,
+                                    );
+                                    widgets::rich_text(
+                                        ui,
+                                        &label,
+                                        theme::medium(12.5),
+                                        palette.text,
+                                    );
+                                });
+                            })
+                            .response;
+                        resp.on_hover_text(tooltip);
+                    });
+                }
             });
         }
     });
@@ -689,11 +719,12 @@ const ARROW: f32 = 36.0;
 /// plus the dedicated Status Like heart (`💚`, sent to `status@broadcast`).
 const STATUS_QUICK_EMOJIS: [&str; 8] = ["😍", "😂", "😮", "😢", "🙏", "👏", "🎉", "💯"];
 
-/// Official WhatsApp-style Status reaction pill + reply input + Like heart button.
+/// Official WhatsApp-style Status reaction pill + reply input + Reshare & Like circle buttons.
 fn status_reply_bar(
     app: &mut App,
     ui: &mut egui::Ui,
     status: &StatusUpdate,
+    can_reshare: bool,
     actions: &mut Vec<Action>,
 ) {
     let palette = app.palette;
@@ -749,12 +780,12 @@ fn status_reply_bar(
 
     ui.add_space(8.0);
 
-    // 2) Reply text input + Send button + Official WhatsApp Status Like Heart button
+    // 2) Reply text input + Send button + Reshare circle + Official WhatsApp Status Like Heart button
     ui.horizontal(|ui| {
         ui.set_min_height(38.0);
         ui.spacing_mut().item_spacing.x = 8.0;
-        let buttons_w = 88.0;
-        let input_w = (ui.available_width() - buttons_w).max(140.0);
+        let buttons_w = if can_reshare { 132.0 } else { 88.0 };
+        let input_w = (ui.available_width() - buttons_w).max(120.0);
 
         let hint = if just_sent {
             gettext(locale, "Sent!")
@@ -791,6 +822,13 @@ fn status_reply_bar(
                 id: status.id.clone(),
                 sender: status.sender.clone(),
                 text: app.status_reply.clone(),
+            });
+        }
+
+        // Official WhatsApp-style circular Reshare button beside the Heart
+        if can_reshare && reshare_circle_button(ui, &palette, locale).clicked() {
+            actions.push(Action::ReshareStatus {
+                id: status.id.clone(),
             });
         }
 
@@ -1235,16 +1273,7 @@ fn progress(ui: &mut egui::Ui, palette: &Palette, count: usize, index: usize) {
 fn composer(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let locale = app.locale;
-    if header(
-        app,
-        ui,
-        None,
-        gettext(locale, "New status").as_ref(),
-        None,
-        false,
-    )
-    .0
-    {
+    if header(app, ui, None, gettext(locale, "New status").as_ref(), None) {
         app.actions.push(Action::ComposeStatus);
     }
     let posting = app.status_posting.is_some();

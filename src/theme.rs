@@ -944,6 +944,7 @@ fastframe_icons::icons! {
         QrCode => "qr-code",
         Redo => "redo-2",
         Refresh => lucide "refresh-cw",
+        Repeat2 => "repeat-2",
         RotateLeft => "rotate-ccw",
         RotateRight => "rotate-cw",
         Reply => "reply",
