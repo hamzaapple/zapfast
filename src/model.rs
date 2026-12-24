@@ -3613,6 +3613,11 @@ pub enum Action {
     ShowNewCall(bool),
     /// Opens one poster's statuses in the Updates page's viewer.
     OpenStatusSender(ChatId),
+    /// Jumps straight from a quoted status reply in chat to that exact status update.
+    OpenStatusUpdate {
+        sender: ChatId,
+        id: String,
+    },
     /// Closes the status viewer.
     CloseStatusViewer,
     /// Steps through the open poster's statuses.
@@ -3689,10 +3694,19 @@ pub enum Action {
     UnreadFocusBackToDeck,
     /// Moves straight from the current focused chat to the next unread private chat.
     UnreadFocusNextChat,
-    /// Pins/unpins the ZapFast window as an Always-on-Top phone-sized floating window.
+    /// Pins/unpins the ZapFast window (Alt+P toggles split-screen right dock).
     ToggleWindowPin,
+    /// Switches the ZapFast window between Normal, DockedRight/Left (split-screen AppBar),
+    /// and PinnedFloat (Always-on-Top phone size).
+    SetWindowDockMode(crate::appbar::WindowDockMode),
     /// Updates the account's Status privacy/audience override.
     SetStatusAudience(crate::settings::StatusAudience),
+    /// Transcribes a downloaded voice message using free offline Whisper (or optional Groq).
+    TranscribeVoice {
+        chat: ChatId,
+        message: String,
+        path: PathBuf,
+    },
     /// Answers the ringing incoming call.
     AnswerCall,
     /// Declines the ringing incoming call.

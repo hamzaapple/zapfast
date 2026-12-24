@@ -1497,6 +1497,7 @@ pub async fn run(
         forward_queue: None,
         keep_revoked: local_settings.keep_revoked_messages,
         open_view_once: local_settings.open_view_once,
+        view_once_companion: local_settings.view_once_companion_mode,
     };
     worker.load_state();
     worker.backfill();
@@ -1942,6 +1943,8 @@ struct Worker {
     keep_revoked: bool,
     /// Unwrap incoming view-once media locally whenever the media payload arrives.
     open_view_once: bool,
+    /// Link as an Android Tablet companion so WhatsApp servers fan out View-Once media.
+    view_once_companion: bool,
     /// Private content may reach the UI.
     privacy_ready: bool,
     /// Phone lock state is known to be mirrored in the archive.
@@ -3690,18 +3693,23 @@ impl Worker {
         }
     }
 
-    /// Emits local per-chat deleted/view-once message flags and edit history to the UI.
+    /// Emits local per-chat deleted/view-once message flags, edit history, and voice transcripts to the UI.
     fn emit_message_flags(&self, chat: &str) {
         if let Ok((deleted, view_once)) = self.archive.message_flags(chat) {
             let edits = self
                 .archive
                 .message_edits_for_chat(chat)
                 .unwrap_or_default();
+            let transcripts = self
+                .archive
+                .voice_transcripts_for_chat(chat)
+                .unwrap_or_default();
             self.emit(Event::MessageFlags {
                 chat: chat.to_owned(),
                 deleted,
                 view_once,
                 edits,
+                transcripts,
             });
         }
     }
@@ -3978,13 +3986,21 @@ impl Worker {
             None => builder
                 .with_transport_factory(crate::transport::HappyEyeballsTransportFactory::new()),
         };
+        let (os_name, platform_type) = if self.view_once_companion {
+            (
+                "Android Tablet".to_owned(),
+                wa::device_props::PlatformType::ANDROID_TABLET,
+            )
+        } else {
+            (device_name(), wa::device_props::PlatformType::DESKTOP)
+        };
         let bot = builder
             // WhatsApp reads the linked-device name, version, and icon at pairing.
             .with_device_props(
                 DevicePropsOverride::new()
-                    .with_os(device_name())
+                    .with_os(os_name)
                     .with_version(app_version())
-                    .with_platform_type(wa::device_props::PlatformType::DESKTOP),
+                    .with_platform_type(platform_type),
             )
             .with_event_handler(UiEvents {
                 sender,
@@ -5205,6 +5221,19 @@ impl Worker {
                     undecryptable.unavailable_type,
                     undecryptable.decrypt_fail_mode,
                 );
+                // whatsapp-rust skips automatic PDO resend for ViewOnce stubs by default;
+                // when open_view_once is enabled, ask our own primary phone to resend it.
+                if undecryptable.unavailable_type == wa_events::UnavailableType::ViewOnce
+                    && self.open_view_once
+                    && let Some(client) = self.connected_client()
+                {
+                    let info = Arc::new(undecryptable.info.clone());
+                    tokio::spawn(async move {
+                        if let Err(err) = client.send_pdo_placeholder_resend_request(&info).await {
+                            log::debug!("view-once PDO resend request not accepted: {err}");
+                        }
+                    });
+                }
             }
             E::Receipt(receipt) => self.on_receipt(receipt),
             E::ChatPresence(presence) => {
@@ -8555,6 +8584,69 @@ impl Worker {
             Command::ReplyStatus { id, sender, text } => self.reply_status(id, sender, text),
             Command::ReactStatus { id, sender, emoji } => self.react_status(id, sender, emoji),
             Command::FetchStatusMedia { id } => self.fetch_status_media(id),
+            Command::TranscribeVoice {
+                chat,
+                id,
+                path,
+                model,
+                groq_api_key,
+            } => {
+                let whisper_dir = self
+                    .dirs
+                    .cache
+                    .parent()
+                    .and_then(|p| {
+                        (p.file_name() == Some(std::ffi::OsStr::new("accounts")))
+                            .then(|| p.parent())
+                            .flatten()
+                    })
+                    .unwrap_or(&self.dirs.cache)
+                    .join("whisper");
+                let session = self.account_session;
+                let commands = self.commands.clone();
+                let events = self.events.clone();
+                let waker = self.waker.clone();
+                let chat_for_progress = chat.clone();
+                let id_for_progress = id.clone();
+                tokio::task::spawn_blocking(move || {
+                    let result = crate::transcribe::transcribe_file(
+                        &whisper_dir,
+                        model,
+                        &groq_api_key,
+                        &path,
+                        |status| {
+                            let _ = events.send(Event::VoiceTranscriptProgress {
+                                chat: chat_for_progress.clone(),
+                                id: id_for_progress.clone(),
+                                status,
+                            });
+                            waker.wake();
+                        },
+                    );
+                    let _ = commands.send(Command::VoiceTranscriptReady {
+                        session,
+                        chat,
+                        id,
+                        result,
+                    });
+                });
+            }
+            Command::VoiceTranscriptReady {
+                session,
+                chat,
+                id,
+                result,
+            } => {
+                if session == self.account_session {
+                    if let Ok(ref text) = result {
+                        if let Err(error) = self.archive.set_voice_transcript(&chat, &id, text) {
+                            log::warn!("could not save voice transcript: {error}");
+                        }
+                        self.emit_message_flags(&chat);
+                    }
+                    self.emit(Event::VoiceTranscribed { chat, id, result });
+                }
+            }
             Command::StatusPosted {
                 session,
                 attempt,
@@ -8702,9 +8794,11 @@ impl Worker {
             Command::SetLocalPrivacy {
                 keep_revoked,
                 open_view_once,
+                view_once_companion,
             } => {
                 self.keep_revoked = keep_revoked;
                 self.open_view_once = open_view_once;
+                self.view_once_companion = view_once_companion;
                 if open_view_once {
                     self.restore_view_once_media();
                 }
@@ -23916,6 +24010,7 @@ mod receipt_tests {
             forward_queue: None,
             keep_revoked: false,
             open_view_once: false,
+            view_once_companion: false,
         };
         worker.archive.set_meta("me_pn", ME).unwrap();
         (worker, events_rx, inbox, wa_events)

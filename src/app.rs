@@ -962,9 +962,13 @@ pub struct App {
     pub focus_settings_search: bool,
     pub quit_requested: bool,
     pub window_focused: bool,
-    /// Whether the ZapFast window is pinned Always-on-Top at phone size.
-    pub window_pinned: bool,
-    /// Saved `(inner_size, outer_position)` before pinning, restored on unpin.
+    /// Current window dock / pin mode (Normal, DockedRight, DockedLeft, PinnedFloat).
+    pub window_dock: crate::appbar::WindowDockMode,
+    /// Native Win32 HWND captured by the shell so Windows AppBar can dock/undock reliably.
+    pub native_hwnd: usize,
+    /// Pending dock mode transition to apply once the native shell runs its frame hook.
+    pub dock_apply_pending: Option<crate::appbar::WindowDockMode>,
+    /// Saved `(inner_size, outer_position)` before docking/pinning, restored on Normal.
     pub window_restore_bounds: Option<(egui::Vec2, Option<egui::Pos2>)>,
     /// The live call, or the outcome of the one that just ended. One call at
     /// a time across every account: there is one microphone.
@@ -1956,7 +1960,9 @@ impl App {
             focus_settings_search: false,
             quit_requested: false,
             window_focused: false,
-            window_pinned: false,
+            window_dock: crate::appbar::WindowDockMode::Normal,
+            native_hwnd: 0,
+            dock_apply_pending: None,
             window_restore_bounds: None,
             call: None,
             call_account: None,
@@ -3248,6 +3254,90 @@ impl App {
         run.get(index).map(|status| status.id.clone())
     }
 
+    /// Opens the Updates viewer directly on the live status matching `id` (or `sender`).
+    fn jump_to_status(&mut self, sender: &str, id: &str) -> bool {
+        let groups = crate::ui::updates::grouped(&self.statuses);
+        for group in &groups {
+            if let Some(pos) = group.statuses.iter().position(|status| status.id == id) {
+                self.status_viewer = Some(group.sender.clone());
+                self.status_index = pos;
+                self.status_composing = false;
+                self.status_reply.clear();
+                return true;
+            }
+        }
+        if let Some(group) = groups.iter().find(|group| group.sender == sender) {
+            self.status_viewer = Some(group.sender.clone());
+            self.status_index = group.statuses.len().saturating_sub(1);
+            self.status_composing = false;
+            self.status_reply.clear();
+            return true;
+        }
+        false
+    }
+
+    /// Switches the main window between Normal, Windows split-screen side Dock
+    /// (`DockedRight` / `DockedLeft`), and Always-on-Top floating phone mode (`PinnedFloat`).
+    fn apply_window_dock_mode(&mut self, mode: crate::appbar::WindowDockMode, ctx: &egui::Context) {
+        use crate::appbar::WindowDockMode;
+        if self.window_dock == mode {
+            return;
+        }
+        if self.window_dock == WindowDockMode::Normal {
+            let (cur_size, cur_pos) = ctx.input(|i| {
+                let vp = i.viewport();
+                (
+                    vp.inner_rect.map(|r| r.size()),
+                    vp.outer_rect.map(|r| r.min),
+                )
+            });
+            if let Some(size) = cur_size {
+                self.window_restore_bounds = Some((size, cur_pos));
+            }
+        }
+        self.window_dock = mode;
+        self.dock_apply_pending = Some(mode);
+        match mode {
+            WindowDockMode::Normal => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                    egui::WindowLevel::Normal,
+                ));
+                if let Some((size, pos)) = self.window_restore_bounds.take() {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+                    if let Some(pos) = pos {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                    }
+                }
+            }
+            WindowDockMode::DockedRight | WindowDockMode::DockedLeft => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                    egui::WindowLevel::AlwaysOnTop,
+                ));
+            }
+            WindowDockMode::PinnedFloat => {
+                let mon_size = ctx.input(|i| i.viewport().monitor_size);
+                let phone_w = 400.0;
+                let phone_h = mon_size
+                    .map(|m| (m.y - 84.0).clamp(640.0, 900.0))
+                    .unwrap_or(760.0);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                    egui::WindowLevel::AlwaysOnTop,
+                ));
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
+                    phone_w, phone_h,
+                )));
+                if let Some(m) = mon_size {
+                    let x = (m.x - phone_w - 16.0).max(0.0);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                        x, 12.0,
+                    )));
+                }
+            }
+        }
+    }
+
     /// Whether the Updates viewer is on the post `id`, in front of the
     /// composer. Unlike [`Self::status_viewer_seen`], a window that lost
     /// focus still shows it.
@@ -4518,7 +4608,17 @@ impl App {
                 let shown = self.shown_status_id();
                 self.statuses = statuses;
                 self.statuses_loaded = true;
-                if let Some(id) = shown
+                if let Some((sender, id)) = self.pending_status_jump.take() {
+                    if !self.jump_to_status(&sender, &id) {
+                        self.toast(
+                            crate::i18n::gettext(
+                                self.locale,
+                                "This status is no longer available (expired after 24 hours).",
+                            )
+                            .into_owned(),
+                        );
+                    }
+                } else if let Some(id) = shown
                     && let Some(position) = self
                         .shown_run()
                         .and_then(|run| run.iter().position(|status| status.id == id))
@@ -4603,6 +4703,7 @@ impl App {
                 deleted,
                 view_once,
                 edits,
+                transcripts,
             } => {
                 if deleted.is_empty() {
                     self.deleted_messages.remove(&chat);
@@ -4617,7 +4718,29 @@ impl App {
                 if edits.is_empty() {
                     self.message_edits.remove(&chat);
                 } else {
-                    self.message_edits.insert(chat, edits);
+                    self.message_edits.insert(chat.clone(), edits);
+                }
+                if transcripts.is_empty() {
+                    self.voice_transcripts.remove(&chat);
+                } else {
+                    self.voice_transcripts.insert(chat, transcripts);
+                }
+            }
+            Event::VoiceTranscriptProgress { chat, id, status } => {
+                self.voice_transcribing.insert((chat, id), status);
+            }
+            Event::VoiceTranscribed { chat, id, result } => {
+                self.voice_transcribing.remove(&(chat.clone(), id.clone()));
+                match result {
+                    Ok(text) => {
+                        self.voice_transcripts
+                            .entry(chat)
+                            .or_default()
+                            .insert(id, text);
+                    }
+                    Err(error) => {
+                        self.toast_error(error);
+                    }
                 }
             }
             Event::Labels(labels) => {
@@ -8743,6 +8866,23 @@ impl App {
                 self.status_index = 0;
                 self.status_reply.clear();
             }
+            Action::OpenStatusUpdate { sender, id } => {
+                self.unread_focus = None;
+                self.page = Page::Updates;
+                self.status_composing = false;
+                if !self.statuses_loaded {
+                    self.pending_status_jump = Some((sender, id));
+                    self.backend.send(Command::LoadStatuses);
+                } else if !self.jump_to_status(&sender, &id) {
+                    self.toast(
+                        crate::i18n::gettext(
+                            self.locale,
+                            "This status is no longer available (expired after 24 hours).",
+                        )
+                        .into_owned(),
+                    );
+                }
+            }
             Action::CloseStatusViewer => {
                 self.status_viewer = None;
                 self.status_reply.clear();
@@ -9001,52 +9141,45 @@ impl App {
                 }
             }
             Action::ToggleWindowPin => {
-                if self.window_pinned {
-                    self.window_pinned = false;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
-                        egui::WindowLevel::Normal,
-                    ));
-                    if let Some((size, pos)) = self.window_restore_bounds.take() {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
-                        if let Some(pos) = pos {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-                        }
-                    }
+                let target = if self.window_dock.is_active() {
+                    crate::appbar::WindowDockMode::Normal
+                } else if cfg!(target_os = "windows") {
+                    crate::appbar::WindowDockMode::DockedRight
                 } else {
-                    let (cur_size, cur_pos, mon_size) = ctx.input(|i| {
-                        let vp = i.viewport();
-                        (
-                            vp.inner_rect.map(|r| r.size()),
-                            vp.outer_rect.map(|r| r.min),
-                            vp.monitor_size,
-                        )
-                    });
-                    if let Some(size) = cur_size {
-                        self.window_restore_bounds = Some((size, cur_pos));
-                    }
-                    self.window_pinned = true;
-                    let phone_w = 400.0;
-                    let phone_h = mon_size
-                        .map(|m| (m.y - 84.0).clamp(640.0, 900.0))
-                        .unwrap_or(760.0);
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
-                        egui::WindowLevel::AlwaysOnTop,
-                    ));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
-                        phone_w, phone_h,
-                    )));
-                    if let Some(m) = mon_size {
-                        let x = (m.x - phone_w - 16.0).max(0.0);
-                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
-                            x, 12.0,
-                        )));
-                    }
-                }
+                    crate::appbar::WindowDockMode::PinnedFloat
+                };
+                self.apply_window_dock_mode(target, ctx);
+            }
+            Action::SetWindowDockMode(mode) => {
+                self.apply_window_dock_mode(mode, ctx);
             }
             Action::SetStatusAudience(audience) => {
                 self.account_mut().settings.status_audience = audience;
                 self.account_mut().mark_settings_dirty();
+            }
+            Action::TranscribeVoice {
+                chat,
+                message,
+                path,
+            } => {
+                if !self
+                    .voice_transcribing
+                    .contains_key(&(chat.clone(), message.clone()))
+                {
+                    let model = self.settings.whisper_model;
+                    let groq_api_key = self.settings.groq_api_key.clone();
+                    let status =
+                        crate::i18n::gettext(self.locale, "Preparing transcription…").into_owned();
+                    self.voice_transcribing
+                        .insert((chat.clone(), message.clone()), status);
+                    self.backend.send(Command::TranscribeVoice {
+                        chat,
+                        id: message,
+                        path,
+                        model,
+                        groq_api_key,
+                    });
+                }
             }
             Action::NavigateBack => self.navigate_back(ctx),
             Action::NavigateForward => self.navigate_forward(ctx),

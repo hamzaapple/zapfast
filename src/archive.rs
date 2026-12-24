@@ -289,6 +289,16 @@ CREATE INDEX IF NOT EXISTS message_edits_by_chat ON message_edits (chat, id, seq
 CREATE TRIGGER IF NOT EXISTS delete_message_edits AFTER DELETE ON messages BEGIN
     DELETE FROM message_edits WHERE chat = OLD.chat AND id = OLD.id;
 END;
+-- Cached voice note transcriptions (free offline Whisper / optional Groq).
+CREATE TABLE IF NOT EXISTS voice_transcripts (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (chat, id)
+);
+CREATE TRIGGER IF NOT EXISTS delete_voice_transcripts AFTER DELETE ON messages BEGIN
+    DELETE FROM voice_transcripts WHERE chat = OLD.chat AND id = OLD.id;
+END;
 ";
 
 const CHAT_COLUMNS: &str =
@@ -2598,6 +2608,36 @@ impl Archive {
         for row in rows {
             let (id, edited_at, previous_text) = row?;
             out.entry(id).or_default().push((edited_at, previous_text));
+        }
+        Ok(out)
+    }
+
+    /// Saves a voice note transcription so reopening the chat never re-runs STT.
+    pub fn set_voice_transcript(&self, chat: &str, id: &str, text: &str) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO voice_transcripts (chat, id, text)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(chat, id) DO UPDATE SET text = excluded.text",
+            params![chat, id, text],
+        )?;
+        Ok(())
+    }
+
+    /// Loads cached voice note transcriptions for one chat (`message_id -> text`).
+    pub fn voice_transcripts_for_chat(
+        &self,
+        chat: &str,
+    ) -> Result<std::collections::HashMap<String, String>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT id, text FROM voice_transcripts WHERE chat = ?1")?;
+        let mut out = std::collections::HashMap::new();
+        let rows = statement.query_map(params![chat], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (id, text) = row?;
+            out.insert(id, text);
         }
         Ok(out)
     }

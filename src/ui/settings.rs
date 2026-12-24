@@ -657,10 +657,12 @@ fn sections(app: &App) -> Vec<Section> {
             if response.changed() {
                 app.account_mut().settings.keep_revoked_messages = value;
                 let open_view_once = app.account().settings.open_view_once;
+                let view_once_companion = app.account().settings.view_once_companion_mode;
                 app.account_mut().mark_settings_dirty();
                 app.backend.send(crate::backend::Command::SetLocalPrivacy {
                     keep_revoked: value,
                     open_view_once,
+                    view_once_companion,
                 });
             }
         },
@@ -677,10 +679,34 @@ fn sections(app: &App) -> Vec<Section> {
             if response.changed() {
                 app.account_mut().settings.open_view_once = value;
                 let keep_revoked = app.account().settings.keep_revoked_messages;
+                let view_once_companion = app.account().settings.view_once_companion_mode;
                 app.account_mut().mark_settings_dirty();
                 app.backend.send(crate::backend::Command::SetLocalPrivacy {
                     keep_revoked,
                     open_view_once: value,
+                    view_once_companion,
+                });
+            }
+        },
+    );
+    privacy.row(
+        translated(locale, "Android Tablet companion mode (View-Once)"),
+        translated(
+            locale,
+            "Pair as an Android Tablet so WhatsApp servers deliver View-Once media instead of empty desktop stubs. Requires logging out and scanning QR once.",
+        ),
+        move |ui, app| {
+            let mut value = app.account().settings.view_once_companion_mode;
+            let response = widgets::switch(ui, &mut value);
+            if response.changed() {
+                app.account_mut().settings.view_once_companion_mode = value;
+                let keep_revoked = app.account().settings.keep_revoked_messages;
+                let open_view_once = app.account().settings.open_view_once;
+                app.account_mut().mark_settings_dirty();
+                app.backend.send(crate::backend::Command::SetLocalPrivacy {
+                    keep_revoked,
+                    open_view_once,
+                    view_once_companion: value,
                 });
             }
         },
@@ -877,6 +903,51 @@ fn sections(app: &App) -> Vec<Section> {
         move |ui, app| {
             let response = ui.add(
                 egui::TextEdit::singleline(&mut app.settings.giphy_key)
+                    .font(theme::regular(13.0))
+                    .text_color(palette.text)
+                    .desired_width(220.0),
+            );
+            if response.changed() {
+                app.actions.push(Action::SettingsChanged);
+            }
+        },
+    );
+    system.row(
+        translated(locale, "Voice transcription model (free offline)"),
+        translated(
+            locale,
+            "Downloads once on first use via whisper.cpp. Small balances Arabic accuracy and speed; Large-v3-Turbo gives the best Egyptian Arabic.",
+        ),
+        move |ui, app| {
+            use crate::settings::WhisperModel;
+            let current = app.settings.whisper_model;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (model, label) in [
+                    (WhisperModel::Base, "Base (60 MB)"),
+                    (WhisperModel::Small, "Small (190 MB)"),
+                    (WhisperModel::LargeV3Turbo, "Turbo (574 MB)"),
+                ] {
+                    if theme::pill_button(ui, &app.palette, label, current == model).clicked()
+                        && current != model
+                    {
+                        app.settings.whisper_model = model;
+                        app.actions.push(Action::SettingsChanged);
+                    }
+                }
+            });
+        },
+    );
+    system.row(
+        translated(locale, "Groq API key (optional fast transcription)"),
+        translated(
+            locale,
+            "Optional free key from console.groq.com for instant cloud Whisper-large-v3-turbo. Leave empty to use 100% free offline Whisper.",
+        ),
+        move |ui, app| {
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut app.settings.groq_api_key)
+                    .password(true)
                     .font(theme::regular(13.0))
                     .text_color(palette.text)
                     .desired_width(220.0),

@@ -844,6 +844,7 @@ impl eframe::App for Shell {
 
     /// Saves essential state before the window closes.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        zapfast::appbar::undock();
         self.app.save_state();
     }
 }
@@ -862,6 +863,60 @@ impl Shell {
         app.window_logic(ctx);
         #[cfg(all(unix, not(target_os = "macos")))]
         self.links.drive(ctx, frame);
+        #[cfg(target_os = "windows")]
+        {
+            use raw_window_handle::HasWindowHandle as _;
+            if let Ok(handle) = frame.window_handle()
+                && let raw_window_handle::RawWindowHandle::Win32(win) = handle.as_raw()
+            {
+                app.native_hwnd = win.hwnd.get() as usize;
+            }
+            if let Some(mode) = app.dock_apply_pending.take() {
+                match mode {
+                    zapfast::appbar::WindowDockMode::DockedRight => {
+                        let ok = zapfast::appbar::dock(
+                            app.native_hwnd,
+                            true,
+                            400.0,
+                            ctx.pixels_per_point(),
+                        );
+                        if !ok {
+                            app.window_dock = zapfast::appbar::WindowDockMode::PinnedFloat;
+                        }
+                    }
+                    zapfast::appbar::WindowDockMode::DockedLeft => {
+                        let ok = zapfast::appbar::dock(
+                            app.native_hwnd,
+                            false,
+                            400.0,
+                            ctx.pixels_per_point(),
+                        );
+                        if !ok {
+                            app.window_dock = zapfast::appbar::WindowDockMode::PinnedFloat;
+                        }
+                    }
+                    zapfast::appbar::WindowDockMode::Normal
+                    | zapfast::appbar::WindowDockMode::PinnedFloat => {
+                        zapfast::appbar::undock();
+                    }
+                }
+            }
+            // If the user maximizes or minimizes a docked window, release the AppBar
+            // so the desktop work area is never left shrunk.
+            if zapfast::appbar::is_currently_docked() {
+                let release = ctx.input(|i| {
+                    let vp = i.viewport();
+                    vp.maximized == Some(true) || vp.minimized == Some(true)
+                });
+                if release {
+                    zapfast::appbar::undock();
+                    app.window_dock = zapfast::appbar::WindowDockMode::Normal;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                        egui::WindowLevel::Normal,
+                    ));
+                }
+            }
+        }
         #[cfg(target_os = "windows")]
         if std::mem::take(&mut app.raise_window) && !raise_window(frame) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));

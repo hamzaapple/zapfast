@@ -96,6 +96,13 @@ impl Archive {
             params![source, target],
         )?;
         transaction.execute("DELETE FROM message_edits WHERE chat = ?1", [source])?;
+        transaction.execute(
+            "INSERT OR IGNORE INTO voice_transcripts (chat, id, text)
+             SELECT ?2, v.id, v.text FROM voice_transcripts v
+             WHERE v.chat = ?1",
+            params![source, target],
+        )?;
+        transaction.execute("DELETE FROM voice_transcripts WHERE chat = ?1", [source])?;
         Ok(())
     }
 }

@@ -840,22 +840,32 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                                 app.actions.push(Action::CloseChat);
                             }
                         });
-                    // Always-on-Top floating phone window Pin toggle (stays accessible in narrow phone mode)
+                    // Window Dock (split-screen AppBar) & Always-on-Top Pin menu
                     let pin_glass = ui.painter().add(egui::Shape::Noop);
-                    let pin_tip = if app.window_pinned {
-                        crate::i18n::gettext(app.locale, "Unpin floating phone window (Alt+P)")
-                    } else {
-                        crate::i18n::gettext(app.locale, "Pin on top at phone size (Alt+P)")
+                    let active = app.window_dock.is_active();
+                    let pin_tip = match app.window_dock {
+                        crate::appbar::WindowDockMode::Normal => crate::i18n::gettext(
+                            app.locale,
+                            "Dock to screen side or float on top (Alt+P)",
+                        ),
+                        crate::appbar::WindowDockMode::DockedRight => crate::i18n::gettext(
+                            app.locale,
+                            "Docked right (split screen) · Click to change (Alt+P)",
+                        ),
+                        crate::appbar::WindowDockMode::DockedLeft => crate::i18n::gettext(
+                            app.locale,
+                            "Docked left (split screen) · Click to change (Alt+P)",
+                        ),
+                        crate::appbar::WindowDockMode::PinnedFloat => crate::i18n::gettext(
+                            app.locale,
+                            "Floating on top · Click to change (Alt+P)",
+                        ),
                     };
                     let pin_btn = theme::icon_button(
                         ui,
-                        if app.window_pinned {
-                            Icon::PinOff
-                        } else {
-                            Icon::Pin
-                        },
+                        if active { Icon::PinOff } else { Icon::Pin },
                         18.0,
-                        if app.window_pinned {
+                        if active {
                             palette.accent
                         } else {
                             palette.secondary
@@ -867,9 +877,7 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                         ui.painter()
                             .set(pin_glass, glass_button(&palette, pin_btn.rect));
                     }
-                    if pin_btn.clicked() {
-                        app.actions.push(Action::ToggleWindowPin);
-                    }
+                    super::chats::window_dock_menu(app, &pin_btn);
                     // A person's chat calls them and a group's starts a call
                     // in the group; a channel, a broadcast list and the chat
                     // with ourselves have no call button. While this chat has
@@ -2926,6 +2934,10 @@ struct View<'a> {
     view_once: Option<&'a HashSet<String>>,
     /// Edit history (previous text versions) for edited messages in this chat.
     edits: Option<&'a HashMap<String, Vec<(i64, String)>>>,
+    /// Cached voice-note transcriptions for this chat (`message_id -> text`).
+    transcripts: Option<&'a HashMap<String, String>>,
+    /// In-flight voice transcriptions (`(chat_id, message_id) -> status`).
+    transcribing: &'a HashMap<(ChatId, String), String>,
     /// Active pins of this chat, for the notices in the transcript.
     pin_notices: &'a [crate::archive::Pinned],
     reaction: Option<&'a str>,
@@ -3413,6 +3425,8 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         deleted: app.deleted_messages.get(&chat.id),
         view_once: app.view_once_messages.get(&chat.id),
         edits: app.message_edits.get(&chat.id),
+        transcripts: app.voice_transcripts.get(&chat.id),
+        transcribing: &app.voice_transcribing,
         pin_notices: app
             .chat_pins
             .get(&chat.id)
@@ -8195,6 +8209,8 @@ pub(crate) fn list_menu(
         deleted: app.deleted_messages.get(&message.chat),
         view_once: app.view_once_messages.get(&message.chat),
         edits: app.message_edits.get(&message.chat),
+        transcripts: app.voice_transcripts.get(&message.chat),
+        transcribing: &app.voice_transcribing,
         pin_notices: &[],
     };
     context_menu(ui, &view, message, MenuOrigin::List, actions);
@@ -9094,6 +9110,10 @@ pub(crate) fn copy_key_action(
 /// quotes a message of another chat, which opens at it.
 pub(crate) fn quote_jump_action(quoted: &crate::model::Quoted) -> Action {
     match &quoted.chat {
+        Some(chat) if chat == "status@broadcast" => Action::OpenStatusUpdate {
+            sender: quoted.sender.clone(),
+            id: quoted.id.clone(),
+        },
         Some(chat) => Action::OpenMessage {
             chat: chat.clone(),
             message: quoted.id.clone(),
@@ -12983,6 +13003,73 @@ fn voice_player(
                         );
                     });
                 }
+                // Compact "Aa" button to transcribe this voice note for free.
+                if let Some(path) = &media.path {
+                    let is_busy = view
+                        .transcribing
+                        .contains_key(&(view.chat.id.clone(), message.id.clone()));
+                    let has_transcript = view
+                        .transcripts
+                        .is_some_and(|map| map.contains_key(&message.id));
+                    let anchor_right = duration.map_or(shown.right(), |d| d.right());
+                    let pill_size = vec2(24.0, 15.0);
+                    let pill_rect = Rect::from_center_size(
+                        pos2(anchor_right + 8.0 + pill_size.x * 0.5, shown.center().y),
+                        pill_size,
+                    );
+                    let pill_id = bubble_id(&view.chat.id, &message.id).with("transcribe-btn");
+                    let resp = ui.interact(
+                        pill_rect,
+                        pill_id,
+                        if is_busy {
+                            Sense::hover()
+                        } else {
+                            Sense::click()
+                        },
+                    );
+                    let bg = if is_busy || has_transcript {
+                        palette.accent.gamma_multiply(0.18)
+                    } else if resp.hovered() {
+                        palette.accent.gamma_multiply(0.24)
+                    } else {
+                        palette.secondary.gamma_multiply(0.14)
+                    };
+                    let fg = if is_busy || has_transcript || resp.hovered() {
+                        palette.accent
+                    } else {
+                        palette.secondary
+                    };
+                    ui.painter().rect_filled(pill_rect, 4.0, bg);
+                    ui.painter().text(
+                        pill_rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        if is_busy { "…" } else { "Aa" },
+                        theme::semibold(9.5),
+                        fg,
+                    );
+                    controls = controls.union(pill_rect);
+                    duration = Some(duration.map_or(pill_rect, |d| d.union(pill_rect)));
+                    let tip = if is_busy {
+                        crate::i18n::gettext(view.locale, "Transcribing voice message…")
+                    } else if has_transcript {
+                        crate::i18n::gettext(view.locale, "Re-transcribe voice message")
+                    } else {
+                        crate::i18n::gettext(view.locale, "Transcribe voice message (free)")
+                    };
+                    let resp = if is_busy {
+                        resp.on_hover_text(tip)
+                    } else {
+                        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(tip)
+                    };
+                    if !is_busy && resp.clicked() {
+                        actions.push(Action::TranscribeVoice {
+                            chat: view.chat.id.clone(),
+                            message: message.id.clone(),
+                            path: path.clone(),
+                        });
+                    }
+                }
             });
             if !voice_note {
                 let (slot, response) = ui.allocate_exact_size(Vec2::splat(button), Sense::hover());
@@ -13041,16 +13128,6 @@ fn voice_player(
             }
         },
     );
-    // Only this frame's rect: one left from an earlier frame, before the row
-    // scrolled or the controls went, would keep its clicks from the row.
-    let controls_id = player_controls_id(&view.chat.id, &message.id);
-    ui.ctx().data_mut(|data| {
-        if controls.is_positive() {
-            data.insert_temp(controls_id, controls);
-        } else {
-            data.remove::<Rect>(controls_id);
-        }
-    });
     let auto = media.path.is_none()
         && matches!(media.state, MediaState::Idle)
         && view.auto_download
@@ -13063,8 +13140,90 @@ fn voice_player(
             message: message.id.clone(),
         });
     }
+    let in_flight = view
+        .transcribing
+        .get(&(view.chat.id.clone(), message.id.clone()));
+    let transcript = view.transcripts.and_then(|map| map.get(&message.id));
+    let mut rendered_extra = false;
+    if let Some(status_text) = in_flight {
+        rendered_extra = true;
+        ui.add_space(4.0);
+        ui.allocate_ui_with_layout(
+            vec2(width.max(0.0), 0.0),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                theme::progress(ui, 12.0, None, palette.accent);
+                theme::text(
+                    ui,
+                    status_text.as_str(),
+                    theme::regular(11.5),
+                    palette.secondary,
+                );
+            },
+        );
+    } else if let Some(text) = transcript {
+        rendered_extra = true;
+        ui.add_space(5.0);
+        let box_width = (width - 16.0).max(80.0);
+        egui::Frame::new()
+            .fill(palette.window.gamma_multiply(0.32))
+            .stroke(Stroke::new(1.0, palette.outline.gamma_multiply(0.45)))
+            .corner_radius(CornerRadius::same(7))
+            .inner_margin(egui::Margin::symmetric(8, 5))
+            .show(ui, |ui| {
+                ui.set_width(box_width);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    theme::icon(ui, Icon::FileText, 11.0, palette.accent);
+                    theme::text(
+                        ui,
+                        crate::i18n::gettext(view.locale, "Transcript"),
+                        theme::semibold(10.5),
+                        palette.secondary,
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let copy_btn = theme::icon_button(
+                            ui,
+                            Icon::Copy,
+                            13.0,
+                            palette.secondary,
+                            palette.text,
+                            crate::i18n::gettext(view.locale, "Copy transcript").as_ref(),
+                        );
+                        controls = controls.union(copy_btn.rect);
+                        if copy_btn.clicked() {
+                            actions.push(Action::CopyText(text.clone()));
+                        }
+                    });
+                });
+                ui.add_space(2.0);
+                widgets::paragraph(
+                    ui,
+                    text,
+                    theme::regular(13.0),
+                    palette.text,
+                    box_width,
+                    Align::Min,
+                )
+                .show(ui, palette.text);
+            });
+    }
+    // Only this frame's rect: one left from an earlier frame, before the row
+    // scrolled or the controls went, would keep its clicks from the row.
+    let controls_id = player_controls_id(&view.chat.id, &message.id);
+    ui.ctx().data_mut(|data| {
+        if controls.is_positive() {
+            data.insert_temp(controls_id, controls);
+        } else {
+            data.remove::<Rect>(controls_id);
+        }
+    });
     // The time and ticks share the duration's line, as on the phone. A long
-    // error leaves them no room, so they keep a line of their own.
+    // error or a transcript box leaves them no room, so they keep a line of their own.
+    if rendered_extra {
+        return None;
+    }
     let right = row.response.rect.right();
     duration
         .filter(|duration| duration.right() + 8.0 + reserve <= right)
@@ -15043,6 +15202,8 @@ END:VCARD"
             deleted: None,
             view_once: None,
             edits: None,
+            transcripts: None,
+            transcribing: &app.voice_transcribing,
             pin_notices: &[],
         };
         check(&view);

@@ -562,6 +562,24 @@ pub struct Settings {
     /// The microphone, speaker and camera picked in Settings, for recording,
     /// playback and calls alike.
     pub devices: DevicePreferences,
+    /// Offline Whisper model size used for free local voice transcription.
+    pub whisper_model: WhisperModel,
+    /// Optional free Groq API key for ultra-fast cloud Whisper-large-v3-turbo
+    /// transcription (empty uses 100% free local offline whisper.cpp).
+    pub groq_api_key: String,
+}
+
+/// Offline Whisper GGML model tier for free local voice note transcription.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WhisperModel {
+    /// ~60 MB quantized Base model — very fast on CPU.
+    Base,
+    /// ~190 MB quantized Small model — balanced Arabic & English accuracy (default).
+    #[default]
+    Small,
+    /// ~574 MB quantized Large-v3-Turbo model — highest Arabic accuracy.
+    LargeV3Turbo,
 }
 
 /// The devices picked in Settings, each by the system's own id for it
@@ -734,6 +752,8 @@ impl Default for Settings {
             window_y: None,
             window_maximized: false,
             devices: DevicePreferences::default(),
+            whisper_model: WhisperModel::default(),
+            groq_api_key: String::new(),
         }
     }
 }
@@ -1011,6 +1031,9 @@ pub struct AccountSettings {
     pub keep_revoked_messages: bool,
     /// Unwrap and show view-once media locally whenever the media payload arrives.
     pub open_view_once: bool,
+    /// Register as an Android Tablet companion at pairing time so WhatsApp servers
+    /// fan out View-Once media payloads instead of empty desktop stubs.
+    pub view_once_companion_mode: bool,
     /// Audience override for Status updates posted from ZapFast.
     pub status_audience: StatusAudience,
 }
@@ -1032,6 +1055,7 @@ impl Default for AccountSettings {
             chat_privacy: std::collections::BTreeMap::new(),
             keep_revoked_messages: true,
             open_view_once: true,
+            view_once_companion_mode: false,
             status_audience: StatusAudience::PhoneDefault,
         }
     }
@@ -1066,6 +1090,7 @@ impl AccountSettings {
             chat_privacy: std::collections::BTreeMap::new(),
             keep_revoked_messages: true,
             open_view_once: true,
+            view_once_companion_mode: false,
             status_audience: StatusAudience::PhoneDefault,
         }
     }

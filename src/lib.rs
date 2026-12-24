@@ -6,6 +6,7 @@ pub mod animation;
 pub mod announcer;
 pub mod app;
 pub mod app_lock;
+pub mod appbar;
 #[cfg(target_os = "linux")]
 pub mod appearance;
 pub mod archive;
@@ -58,6 +59,7 @@ pub mod sticker_search;
 pub mod target;
 pub mod theme;
 pub mod timestretch;
+pub mod transcribe;
 pub mod transcript;
 pub mod transport;
 pub mod ui;

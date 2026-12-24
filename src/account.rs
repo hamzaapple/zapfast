@@ -171,6 +171,8 @@ pub struct Account {
     /// The poster whose statuses the viewer shows, and where in them it is.
     pub status_viewer: Option<ChatId>,
     pub status_index: usize,
+    /// Pending jump from a quoted status in chat while statuses finish loading.
+    pub pending_status_jump: Option<(ChatId, String)>,
     /// The video statuses already asked for when the viewer reached them,
     /// so a post drawn every frame asks once.
     pub status_videos_asked: std::collections::HashSet<String>,
@@ -192,6 +194,10 @@ pub struct Account {
     pub view_once_messages: HashMap<ChatId, HashSet<String>>,
     /// Per-chat edit history for edited messages: message_id -> Vec<(edited_at, previous_text)>.
     pub message_edits: HashMap<ChatId, HashMap<String, Vec<(i64, String)>>>,
+    /// Per-chat cached voice note transcriptions: message_id -> transcript text.
+    pub voice_transcripts: HashMap<ChatId, HashMap<String, String>>,
+    /// In-flight voice transcriptions with status label: (chat_id, message_id) -> status.
+    pub voice_transcribing: HashMap<(ChatId, String), String>,
     /// Chat we last sent a voice-recording chatstate to, so we pause cleanly.
     pub recording_chat: Option<ChatId>,
     /// Active Unread Private Focus session (centered avatar deck or focused chat reply).
@@ -378,6 +384,7 @@ impl Account {
             statuses_loaded: false,
             status_viewer: None,
             status_index: 0,
+            pending_status_jump: None,
             status_videos_asked: std::collections::HashSet::new(),
             status_reply: String::new(),
             status_liked: HashMap::new(),
@@ -388,6 +395,8 @@ impl Account {
             deleted_messages: HashMap::new(),
             view_once_messages: HashMap::new(),
             message_edits: HashMap::new(),
+            voice_transcripts: HashMap::new(),
+            voice_transcribing: HashMap::new(),
             recording_chat: None,
             unread_focus: None,
             status_composing: false,

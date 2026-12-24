@@ -301,6 +301,7 @@ pub enum Command {
     SetLocalPrivacy {
         keep_revoked: bool,
         open_view_once: bool,
+        view_once_companion: bool,
     },
     /// Marks a chat with nothing pending as unread, here and on the phone.
     MarkUnread(ChatId),
@@ -654,11 +655,24 @@ pub enum Command {
         sender: ChatId,
         emoji: String,
     },
-    /// Downloads a status's picture or video from the post's stored
-    /// protobuf: a video once the viewer shows it, either one again after a
-    /// failure.
+    /// Fetches a status's media from its stored protobuf.
     FetchStatusMedia {
         id: String,
+    },
+    /// Transcribes a downloaded voice message using free offline Whisper or optional Groq API.
+    TranscribeVoice {
+        chat: ChatId,
+        id: String,
+        path: PathBuf,
+        model: crate::settings::WhisperModel,
+        groq_api_key: String,
+    },
+    /// Internal: voice transcription finished on a worker thread.
+    VoiceTranscriptReady {
+        session: u64,
+        chat: ChatId,
+        id: String,
+        result: Result<String, String>,
     },
     /// Internal: a status we posted went out, under `session`.
     StatusPosted {
@@ -1837,12 +1851,25 @@ pub enum Event {
         emoji: String,
     },
     /// Per-chat local badges: remotely deleted (kept locally), unwrapped view-once ids,
-    /// and AyuGram-style edit history (message_id -> Vec<(edited_at, previous_text)>).
+    /// AyuGram-style edit history, and cached voice note transcriptions.
     MessageFlags {
         chat: ChatId,
         deleted: std::collections::HashSet<String>,
         view_once: std::collections::HashSet<String>,
         edits: std::collections::HashMap<String, Vec<(i64, String)>>,
+        transcripts: std::collections::HashMap<String, String>,
+    },
+    /// Live status progress while downloading Whisper or transcribing a voice message.
+    VoiceTranscriptProgress {
+        chat: ChatId,
+        id: String,
+        status: String,
+    },
+    /// Result of transcribing a voice message.
+    VoiceTranscribed {
+        chat: ChatId,
+        id: String,
+        result: Result<String, String>,
     },
     /// One video frame for the call screen: our own preview, the peer's picture, or both.
     CallVideo {

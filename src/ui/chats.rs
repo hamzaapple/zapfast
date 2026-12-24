@@ -261,34 +261,41 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(room.right);
                         header_button_row(app, ui, &buttons, false);
-                        // Always-on-Top floating phone window Pin toggle
-                        let pin_icon = if app.window_pinned {
-                            Icon::PinOff
-                        } else {
-                            Icon::Pin
-                        };
-                        let pin_color = if app.window_pinned {
+                        // Window Dock (split-screen AppBar) & Always-on-Top Pin menu
+                        let active = app.window_dock.is_active();
+                        let pin_icon = if active { Icon::PinOff } else { Icon::Pin };
+                        let pin_color = if active {
                             palette.accent
                         } else {
                             palette.secondary
                         };
-                        let pin_tip = if app.window_pinned {
-                            crate::i18n::gettext(app.locale, "Unpin floating phone window (Alt+P)")
-                        } else {
-                            crate::i18n::gettext(app.locale, "Pin on top at phone size (Alt+P)")
+                        let pin_tip = match app.window_dock {
+                            crate::appbar::WindowDockMode::Normal => crate::i18n::gettext(
+                                app.locale,
+                                "Dock to screen side or float on top (Alt+P)",
+                            ),
+                            crate::appbar::WindowDockMode::DockedRight => crate::i18n::gettext(
+                                app.locale,
+                                "Docked right (split screen) · Click to change (Alt+P)",
+                            ),
+                            crate::appbar::WindowDockMode::DockedLeft => crate::i18n::gettext(
+                                app.locale,
+                                "Docked left (split screen) · Click to change (Alt+P)",
+                            ),
+                            crate::appbar::WindowDockMode::PinnedFloat => crate::i18n::gettext(
+                                app.locale,
+                                "Floating on top · Click to change (Alt+P)",
+                            ),
                         };
-                        if theme::icon_button(
+                        let pin_btn = theme::icon_button(
                             ui,
                             pin_icon,
                             HEADER_ICON,
                             pin_color,
                             palette.accent,
                             pin_tip.as_ref(),
-                        )
-                        .clicked()
-                        {
-                            app.actions.push(Action::ToggleWindowPin);
-                        }
+                        );
+                        window_dock_menu(app, &pin_btn);
                         if app.page == Page::Chats
                             && !app.show_archived
                             && !app.locked_folder
@@ -343,6 +350,67 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
             if app.page != Page::Updates && !every_accounts_unread(app) {
                 ui.add_space(6.0);
                 search_and_filters(app, ui);
+            }
+        });
+}
+
+/// Shared popup menu for docking ZapFast to the left/right screen edge (Windows AppBar
+/// split-screen so other apps automatically resize next to it) or floating Always-on-Top.
+pub(super) fn window_dock_menu(app: &mut App, button: &egui::Response) {
+    use crate::appbar::WindowDockMode;
+    let locale = app.locale;
+    let current = app.window_dock;
+    let dock_right = crate::i18n::gettext(locale, "Dock right (split screen)");
+    let dock_left = crate::i18n::gettext(locale, "Dock left (split screen)");
+    let float_top = crate::i18n::gettext(locale, "Float on top (phone size)");
+    let normal = crate::i18n::gettext(locale, "Restore normal window");
+    fastframe_ui::Menu::new()
+        .id(button.id.with("dock-popup"))
+        .show(button, |ui| {
+            if cfg!(target_os = "windows") {
+                if super::menu::item(
+                    ui,
+                    Some(if current == WindowDockMode::DockedRight {
+                        Icon::Check
+                    } else {
+                        Icon::ChevronRight
+                    }),
+                    dock_right.as_ref(),
+                ) {
+                    app.actions
+                        .push(Action::SetWindowDockMode(WindowDockMode::DockedRight));
+                }
+                if super::menu::item(
+                    ui,
+                    Some(if current == WindowDockMode::DockedLeft {
+                        Icon::Check
+                    } else {
+                        Icon::ChevronLeft
+                    }),
+                    dock_left.as_ref(),
+                ) {
+                    app.actions
+                        .push(Action::SetWindowDockMode(WindowDockMode::DockedLeft));
+                }
+            }
+            if super::menu::item(
+                ui,
+                Some(if current == WindowDockMode::PinnedFloat {
+                    Icon::Check
+                } else {
+                    Icon::Pin
+                }),
+                float_top.as_ref(),
+            ) {
+                app.actions
+                    .push(Action::SetWindowDockMode(WindowDockMode::PinnedFloat));
+            }
+            if current.is_active() {
+                ui.separator();
+                if super::menu::item(ui, Some(Icon::PinOff), normal.as_ref()) {
+                    app.actions
+                        .push(Action::SetWindowDockMode(WindowDockMode::Normal));
+                }
             }
         });
 }

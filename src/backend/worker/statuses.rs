@@ -141,19 +141,89 @@ impl Worker {
         if let Some(reaction) = base.reaction_message.as_option() {
             if let Some(target_id) = reaction.key.as_option().and_then(|key| key.id.clone()) {
                 let emoji = reaction.text.clone().unwrap_or_default();
-                let sender_name = (!info.push_name.is_empty())
-                    .then(|| info.push_name.to_string())
-                    .or_else(|| self.name_for(&sender));
-                self.emit(Event::StatusReactionReceived {
-                    id: target_id,
-                    sender,
-                    sender_name,
-                    emoji,
-                });
+                if from_me {
+                    self.emit(Event::StatusReacted {
+                        id: target_id,
+                        emoji,
+                    });
+                } else {
+                    let sender_name = (!info.push_name.is_empty())
+                        .then(|| info.push_name.to_string())
+                        .or_else(|| self.name_for(&sender));
+                    self.emit(Event::StatusReactionReceived {
+                        id: target_id,
+                        sender,
+                        sender_name,
+                        emoji,
+                    });
+                }
             }
             return;
         }
-        if base.enc_reaction_message.is_set() {
+        if let Some(enc) = base.enc_reaction_message.as_option() {
+            if let (Some(target_id), Some(payload), Some(iv)) = (
+                enc.target_message_key
+                    .as_option()
+                    .and_then(|k| k.id.as_deref()),
+                enc.enc_payload.as_deref(),
+                enc.enc_iv.as_deref(),
+            ) && let Some(raw_parent) = self.archive.status_raw(target_id).ok().flatten()
+                && let Ok(parent_msg) = wa::Message::decode_from_slice(&raw_parent)
+                && let Some(secret) = parent_msg
+                    .message_context_info
+                    .as_option()
+                    .and_then(|m| m.message_secret.as_deref())
+            {
+                let parent_author = self
+                    .archive
+                    .status(target_id)
+                    .ok()
+                    .flatten()
+                    .map(|s| s.sender)
+                    .unwrap_or_else(|| self.me());
+                let reactor = info.source.sender.to_non_ad_string();
+                let mut candidates = vec![(parent_author.clone(), reactor.clone())];
+                if let Some(p_jid) = Self::jid_of(&parent_author)
+                    && let Some(alt_p) = self.alt_jid(&p_jid)
+                {
+                    candidates.push((alt_p.to_non_ad_string(), reactor.clone()));
+                }
+                if let Some(alt_r) = self.alt_jid(&info.source.sender) {
+                    let alt_r = alt_r.to_non_ad_string();
+                    candidates.push((parent_author.clone(), alt_r.clone()));
+                    if let Some(p_jid) = Self::jid_of(&parent_author)
+                        && let Some(alt_p) = self.alt_jid(&p_jid)
+                    {
+                        candidates.push((alt_p.to_non_ad_string(), alt_r));
+                    }
+                }
+                for (creator, who) in candidates {
+                    if let Ok(decrypted) =
+                        whatsapp_rust::wacore::reaction::decrypt_reaction_with_secret(
+                            payload, iv, secret, target_id, &creator, &who,
+                        )
+                    {
+                        let emoji = decrypted.text.unwrap_or_default();
+                        if from_me {
+                            self.emit(Event::StatusReacted {
+                                id: target_id.to_owned(),
+                                emoji,
+                            });
+                        } else {
+                            let sender_name = (!info.push_name.is_empty())
+                                .then(|| info.push_name.to_string())
+                                .or_else(|| self.name_for(&sender));
+                            self.emit(Event::StatusReactionReceived {
+                                id: target_id.to_owned(),
+                                sender,
+                                sender_name,
+                                emoji,
+                            });
+                        }
+                        break;
+                    }
+                }
+            }
             return;
         }
         let background = base
@@ -854,28 +924,74 @@ impl Worker {
     }
 
     /// Sends or clears an official WhatsApp Status Like (`💚`) on a contact's status update.
+    ///
+    /// Dispatches through `client.status().send_raw(...)` on `status@broadcast` (with
+    /// `[author_jid]` recipients so both the poster's phone and our own phone receive the
+    /// status reaction cleanly under LID addressing), with a fallback to `send_reaction_raw`.
     pub(super) fn react_status(&mut self, id: String, sender: ChatId, emoji: String) {
-        let Some(client) = self.connected_client() else {
+        let (Some(client), Some(sender_jid)) = (self.connected_client(), Self::jid_of(&sender))
+        else {
             self.emit(Event::Error(
                 crate::i18n::gettext(self.locale, "Not connected to WhatsApp").into_owned(),
             ));
             return;
         };
-        let participant = Self::jid_of(&sender)
-            .map(|jid| jid.to_non_ad_string())
-            .unwrap_or(sender);
+        // Prefer the poster's LID in key.participant because post-LID-migration status
+        // updates on status@broadcast are addressed by LID.
+        let participant_jid = if sender_jid.is_pn() {
+            self.alt_jid(&sender_jid)
+                .unwrap_or_else(|| sender_jid.clone())
+        } else {
+            sender_jid.clone()
+        };
         let status_jid = Jid::status_broadcast();
         let key = {
             let mut proto = wa::MessageKey::default();
             proto.remote_jid = Some(status_jid.to_string());
             proto.from_me = Some(false);
             proto.id = Some(id.clone());
-            proto.participant = Some(participant);
+            proto.participant = Some(participant_jid.to_non_ad_string());
             proto
         };
         let sent_emoji = emoji.clone();
+        let reaction_msg = whatsapp_rust::wacore::proto_helpers::build_reaction_message(
+            key.clone(),
+            &sent_emoji,
+            crate::util::now() * 1000,
+        );
         tokio::spawn(async move {
-            if let Err(error) = client.send_reaction_raw(status_jid, key, &sent_emoji).await {
+            let recipients = [sender_jid.clone()];
+            let options = whatsapp_rust::StatusSendOptions::default();
+            let first = client
+                .status()
+                .send_raw(reaction_msg.clone(), &recipients, options.clone())
+                .await;
+            let result = match first {
+                Ok(ok) => Ok(ok),
+                Err(first_err) => {
+                    log::debug!(
+                        "status reaction send_raw failed, retrying with refreshed devices: {first_err}"
+                    );
+                    match client
+                        .status()
+                        .send_raw(
+                            reaction_msg,
+                            &recipients,
+                            options.with_device_freshness(whatsapp_rust::Freshness::Refresh),
+                        )
+                        .await
+                    {
+                        Ok(ok) => Ok(ok),
+                        Err(second_err) => {
+                            log::debug!(
+                                "status reaction send_raw retry failed ({second_err}), falling back to send_reaction_raw"
+                            );
+                            client.send_reaction_raw(status_jid, key, &sent_emoji).await
+                        }
+                    }
+                }
+            };
+            if let Err(error) = result {
                 log::warn!("could not send a status reaction: {error}");
             }
         });
