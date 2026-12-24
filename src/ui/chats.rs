@@ -261,6 +261,48 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(room.right);
                         header_button_row(app, ui, &buttons, false);
+                        if app.page == Page::Chats
+                            && !app.show_archived
+                            && !app.locked_folder
+                            && !app.show_starred
+                            && !app.show_all_unread
+                        {
+                            let unread_private = app.unread_private_chats().len();
+                            let fill = if unread_private > 0 {
+                                palette.accent
+                            } else {
+                                palette.surface_hover
+                            };
+                            let fg = if unread_private > 0 {
+                                egui::Color32::WHITE
+                            } else {
+                                palette.secondary
+                            };
+                            let text = if unread_private > 0 {
+                                format!("Unread {unread_private}")
+                            } else {
+                                "Unread".to_owned()
+                            };
+                            let btn = ui
+                                .add(
+                                    egui::Button::new(
+                                        egui::RichText::new(text)
+                                            .font(theme::semibold(12.0))
+                                            .color(fg),
+                                    )
+                                    .fill(fill)
+                                    .corner_radius(egui::CornerRadius::same(14))
+                                    .min_size(vec2(0.0, 26.0)),
+                                )
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .on_hover_text(crate::i18n::gettext(
+                                    app.locale,
+                                    "Focus on unread private messages",
+                                ));
+                            if btn.clicked() {
+                                app.actions.push(Action::OpenUnreadFocus);
+                            }
+                        }
                     });
                 },
             );

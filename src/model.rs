@@ -3664,6 +3664,20 @@ pub enum Action {
         chat: ChatId,
         privacy: crate::settings::ChatPrivacy,
     },
+    /// Opens full-screen Unread Private Focus deck (avatar + name in center).
+    OpenUnreadFocus,
+    /// Closes Unread Private Focus mode and returns to the normal layout.
+    CloseUnreadFocus,
+    /// Steps to the previous unread private contact in the focus deck.
+    UnreadFocusPrev,
+    /// Steps to the next unread private contact in the focus deck.
+    UnreadFocusNext,
+    /// Opens a contact from the focus deck to reply inside focus mode.
+    UnreadFocusOpenChat(ChatId),
+    /// Returns from a focused chat back to the centered avatar deck.
+    UnreadFocusBackToDeck,
+    /// Moves straight from the current focused chat to the next unread private chat.
+    UnreadFocusNextChat,
     /// Answers the ringing incoming call.
     AnswerCall,
     /// Declines the ringing incoming call.

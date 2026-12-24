@@ -160,6 +160,10 @@ fn announce(app: &mut App, ctx: &egui::Context) {
 /// The chat list, or the open chat or page with the list beside it unless
 /// the window is narrow.
 fn main_view(app: &mut App, ui: &mut egui::Ui, list_only: bool) {
+    if let Some(focus) = app.unread_focus.clone() {
+        unread_focus_view(app, ui, focus);
+        return;
+    }
     if list_only {
         chats::full_show(app, ui);
         return;
@@ -225,6 +229,368 @@ fn main_view(app: &mut App, ui: &mut egui::Ui, list_only: bool) {
     }
     if let Some(region) = info_overlay {
         info::show_overlay(app, ui.ctx(), region);
+    }
+}
+
+/// Distraction-free Unread Private Focus mode: either a calm centered avatar+name
+/// deck with left/right arrows, or the focused conversation with a top "Next Unread" bar.
+fn unread_focus_view(app: &mut App, ui: &mut egui::Ui, focus: crate::account::UnreadFocus) {
+    let palette = app.palette;
+    let locale = app.locale;
+    let unread_list = app.unread_private_chats();
+
+    match focus {
+        crate::account::UnreadFocus::Deck { index } => {
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                app.actions.push(Action::CloseUnreadFocus);
+            }
+            if !unread_list.is_empty() {
+                if ui.input(|i| i.key_pressed(egui::Key::ArrowLeft)) {
+                    app.actions.push(Action::UnreadFocusPrev);
+                }
+                if ui.input(|i| i.key_pressed(egui::Key::ArrowRight)) {
+                    app.actions.push(Action::UnreadFocusNext);
+                }
+            }
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE.fill(palette.panel))
+                .show(ui, |ui| {
+                    let full = ui.max_rect();
+                    caption_drag(
+                        ui,
+                        egui::Rect::from_min_size(
+                            full.min,
+                            vec2(full.width(), theme::TOP_BAR_HEIGHT),
+                        ),
+                    );
+                    // Minimal top header bar
+                    egui::Frame::NONE
+                        .inner_margin(egui::Margin::symmetric(20, 14))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                let count_label = if unread_list.is_empty() {
+                                    crate::i18n::gettext(locale, "Unread Private").into_owned()
+                                } else {
+                                    let shown = index.min(unread_list.len() - 1) + 1;
+                                    format!(
+                                        "{} · {} / {}",
+                                        crate::i18n::gettext(locale, "Unread Private"),
+                                        shown,
+                                        unread_list.len()
+                                    )
+                                };
+                                widgets::rich_text(
+                                    ui,
+                                    &count_label,
+                                    theme::semibold(14.0),
+                                    palette.secondary,
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        if theme::pill_button(
+                                            ui,
+                                            &palette,
+                                            &crate::i18n::gettext(locale, "Exit"),
+                                            false,
+                                        )
+                                        .clicked()
+                                        {
+                                            app.actions.push(Action::CloseUnreadFocus);
+                                        }
+                                    },
+                                );
+                            });
+                        });
+
+                    // Dead-center clean card on an empty background
+                    let stage = ui.available_rect_before_wrap();
+                    let center = stage.center();
+
+                    if unread_list.is_empty() {
+                        let box_rect = egui::Rect::from_center_size(center, vec2(340.0, 220.0));
+                        let mut child = ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(box_rect)
+                                .layout(egui::Layout::top_down(egui::Align::Center)),
+                        );
+                        child.add_space(20.0);
+                        theme::icon(&mut child, theme::Icon::CircleCheck, 54.0, palette.accent);
+                        child.add_space(14.0);
+                        widgets::rich_text(
+                            &mut child,
+                            &crate::i18n::gettext(locale, "All caught up!"),
+                            theme::bold(22.0),
+                            palette.text,
+                        );
+                        child.add_space(6.0);
+                        widgets::rich_text(
+                            &mut child,
+                            &crate::i18n::gettext(locale, "No unread private messages left."),
+                            theme::regular(14.0),
+                            palette.secondary,
+                        );
+                        child.add_space(20.0);
+                        if theme::pill_button(
+                            &mut child,
+                            &palette,
+                            &crate::i18n::gettext(locale, "Back to Chats"),
+                            true,
+                        )
+                        .clicked()
+                        {
+                            app.actions.push(Action::CloseUnreadFocus);
+                        }
+                        return;
+                    }
+
+                    let clamped = index.min(unread_list.len() - 1);
+                    let chat = &unread_list[clamped];
+                    let title = app.chat_title(chat);
+                    let avatar_path = app.avatar(&chat.id);
+                    let unread_n = chat.unread.max(1);
+
+                    if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        app.actions
+                            .push(Action::UnreadFocusOpenChat(chat.id.clone()));
+                    }
+
+                    // Left / Right navigation arrows flanking the centered avatar
+                    let arrow_offset = (stage.width() * 0.28).clamp(150.0, 270.0);
+                    let arrow_size = 48.0;
+                    if unread_list.len() > 1 {
+                        let left_center = egui::pos2(center.x - arrow_offset, center.y - 16.0);
+                        let left_rect = egui::Rect::from_center_size(
+                            left_center,
+                            egui::Vec2::splat(arrow_size),
+                        );
+                        let left_resp = ui
+                            .interact(
+                                left_rect,
+                                ui.scope_id().with("uf-prev"),
+                                egui::Sense::click(),
+                            )
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        ui.painter().circle_filled(
+                            left_center,
+                            arrow_size / 2.0,
+                            if left_resp.hovered() {
+                                palette.surface_active
+                            } else {
+                                palette.surface
+                            },
+                        );
+                        ui.painter().circle_stroke(
+                            left_center,
+                            arrow_size / 2.0,
+                            egui::Stroke::new(1.0, palette.outline),
+                        );
+                        theme::paint_icon(
+                            ui,
+                            theme::Icon::ChevronLeft,
+                            left_rect,
+                            22.0,
+                            palette.text,
+                        );
+                        if left_resp.clicked() {
+                            app.actions.push(Action::UnreadFocusPrev);
+                        }
+
+                        let right_center = egui::pos2(center.x + arrow_offset, center.y - 16.0);
+                        let right_rect = egui::Rect::from_center_size(
+                            right_center,
+                            egui::Vec2::splat(arrow_size),
+                        );
+                        let right_resp = ui
+                            .interact(
+                                right_rect,
+                                ui.scope_id().with("uf-next"),
+                                egui::Sense::click(),
+                            )
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        ui.painter().circle_filled(
+                            right_center,
+                            arrow_size / 2.0,
+                            if right_resp.hovered() {
+                                palette.surface_active
+                            } else {
+                                palette.surface
+                            },
+                        );
+                        ui.painter().circle_stroke(
+                            right_center,
+                            arrow_size / 2.0,
+                            egui::Stroke::new(1.0, palette.outline),
+                        );
+                        theme::paint_icon(
+                            ui,
+                            theme::Icon::ChevronRight,
+                            right_rect,
+                            22.0,
+                            palette.text,
+                        );
+                        if right_resp.clicked() {
+                            app.actions.push(Action::UnreadFocusNext);
+                        }
+                    }
+
+                    // Centered Avatar + Name only (clean empty backdrop)
+                    let card_rect = egui::Rect::from_center_size(center, vec2(320.0, 290.0));
+                    let mut child = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(card_rect)
+                            .layout(egui::Layout::top_down(egui::Align::Center)),
+                    );
+                    child.add_space(12.0);
+                    let avatar_diameter = 132.0;
+                    let (avatar_rect, avatar_resp) = child.allocate_exact_size(
+                        egui::Vec2::splat(avatar_diameter),
+                        egui::Sense::click(),
+                    );
+                    let avatar_resp = avatar_resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    widgets::paint_avatar(
+                        &child,
+                        &palette,
+                        avatar_rect,
+                        &title,
+                        &chat.id,
+                        avatar_path.as_deref(),
+                    );
+                    child.painter().circle_stroke(
+                        avatar_rect.center(),
+                        avatar_diameter / 2.0 + 4.0,
+                        egui::Stroke::new(2.5, palette.accent),
+                    );
+                    if avatar_resp.clicked() {
+                        app.actions
+                            .push(Action::UnreadFocusOpenChat(chat.id.clone()));
+                    }
+
+                    child.add_space(18.0);
+                    let name_resp = child
+                        .add(
+                            egui::Label::new(
+                                egui::RichText::new(&title)
+                                    .font(theme::bold(24.0))
+                                    .color(palette.text),
+                            )
+                            .sense(egui::Sense::click()),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if name_resp.clicked() {
+                        app.actions
+                            .push(Action::UnreadFocusOpenChat(chat.id.clone()));
+                    }
+
+                    child.add_space(8.0);
+                    let badge_text = if unread_n == 1 {
+                        "1 unread".to_owned()
+                    } else {
+                        format!("{unread_n} unread")
+                    };
+                    egui::Frame::NONE
+                        .fill(palette.accent.gamma_multiply(0.16))
+                        .corner_radius(egui::CornerRadius::same(12))
+                        .inner_margin(egui::Margin::symmetric(12, 4))
+                        .show(&mut child, |ui| {
+                            widgets::rich_text(
+                                ui,
+                                &badge_text,
+                                theme::semibold(12.5),
+                                palette.accent,
+                            );
+                        });
+
+                    child.add_space(20.0);
+                    if theme::pill_button(
+                        &mut child,
+                        &palette,
+                        &crate::i18n::gettext(locale, "Open & Reply"),
+                        true,
+                    )
+                    .clicked()
+                    {
+                        app.actions
+                            .push(Action::UnreadFocusOpenChat(chat.id.clone()));
+                    }
+                });
+        }
+        crate::account::UnreadFocus::Chat { .. } => {
+            if ui.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::ArrowRight)) {
+                app.actions.push(Action::UnreadFocusNextChat);
+            }
+            let remaining = unread_list
+                .iter()
+                .filter(|c| app.open_chat.as_deref() != Some(c.id.as_str()))
+                .count();
+            egui::Panel::top("unread-focus-bar")
+                .exact_size(42.0)
+                .show_separator_line(false)
+                .frame(
+                    egui::Frame::NONE
+                        .fill(palette.surface)
+                        .inner_margin(egui::Margin::symmetric(14, 6))
+                        .stroke(egui::Stroke::new(1.0, palette.outline)),
+                )
+                .show(ui, |ui| {
+                    ui.horizontal_centered(|ui| {
+                        if theme::pill_button(
+                            ui,
+                            &palette,
+                            &crate::i18n::gettext(locale, "← Deck"),
+                            false,
+                        )
+                        .clicked()
+                        {
+                            app.actions.push(Action::UnreadFocusBackToDeck);
+                        }
+                        ui.add_space(10.0);
+                        let status = if remaining == 0 {
+                            crate::i18n::gettext(locale, "Last unread private chat").into_owned()
+                        } else {
+                            format!(
+                                "{remaining} {}",
+                                crate::i18n::gettext(locale, "more unread private")
+                            )
+                        };
+                        widgets::rich_text(ui, &status, theme::medium(13.0), palette.secondary);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if theme::icon_button(
+                                ui,
+                                theme::Icon::X,
+                                17.0,
+                                palette.secondary,
+                                palette.text,
+                                &crate::i18n::gettext(locale, "Exit focus mode"),
+                            )
+                            .clicked()
+                            {
+                                app.actions.push(Action::CloseUnreadFocus);
+                            }
+                            ui.add_space(6.0);
+                            let next_label = if remaining > 0 {
+                                format!(
+                                    "{} ({remaining}) →",
+                                    crate::i18n::gettext(locale, "Next Unread")
+                                )
+                            } else {
+                                crate::i18n::gettext(locale, "Finish →").into_owned()
+                            };
+                            if theme::pill_button(ui, &palette, &next_label, true)
+                                .on_hover_text("Alt + Right")
+                                .clicked()
+                            {
+                                app.actions.push(Action::UnreadFocusNextChat);
+                            }
+                        });
+                    });
+                });
+            egui::CentralPanel::default()
+                .frame(central_frame(app))
+                .show(ui, |ui| {
+                    conversation::show(app, ui);
+                });
+        }
     }
 }
 

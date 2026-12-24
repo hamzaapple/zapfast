@@ -7586,6 +7586,28 @@ impl App {
         }
     }
 
+    /// All unread private (1-on-1) non-archived, non-locked chats, newest first.
+    pub fn unread_private_chats(&self) -> Vec<Chat> {
+        let mut list: Vec<Chat> = self
+            .chats
+            .iter()
+            .filter(|chat| {
+                chat.kind == crate::model::ChatKind::Direct
+                    && chat.looks_unread()
+                    && !chat.archived
+                    && !chat.locked
+                    && !chat.is_channel()
+            })
+            .cloned()
+            .collect();
+        list.sort_by(|a, b| {
+            b.last_activity
+                .cmp(&a.last_activity)
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        list
+    }
+
     /// Updates typing state after composer changes.
     pub fn note_keystroke(&mut self) {
         self.last_keystroke = Some(Instant::now());
@@ -8790,6 +8812,57 @@ impl App {
                 }
                 self.account_mut().settings.set_chat_privacy(&chat, privacy);
                 self.account_mut().mark_settings_dirty();
+            }
+            Action::OpenUnreadFocus => {
+                self.page = Page::Chats;
+                self.unread_focus = Some(crate::account::UnreadFocus::Deck { index: 0 });
+            }
+            Action::CloseUnreadFocus => {
+                self.unread_focus = None;
+            }
+            Action::UnreadFocusPrev => {
+                let len = self.unread_private_chats().len();
+                if len > 0
+                    && let Some(crate::account::UnreadFocus::Deck { index }) =
+                        self.unread_focus.as_mut()
+                {
+                    *index = if *index == 0 { len - 1 } else { *index - 1 };
+                }
+            }
+            Action::UnreadFocusNext => {
+                let len = self.unread_private_chats().len();
+                if len > 0
+                    && let Some(crate::account::UnreadFocus::Deck { index }) =
+                        self.unread_focus.as_mut()
+                {
+                    *index = (*index + 1) % len;
+                }
+            }
+            Action::UnreadFocusOpenChat(id) => {
+                self.page = Page::Chats;
+                self.open_chat(id.clone());
+                self.unread_focus = Some(crate::account::UnreadFocus::Chat { chat: id });
+            }
+            Action::UnreadFocusBackToDeck => {
+                self.unread_focus = Some(crate::account::UnreadFocus::Deck { index: 0 });
+            }
+            Action::UnreadFocusNextChat => {
+                let current = self.open_chat.clone();
+                let next = self
+                    .unread_private_chats()
+                    .into_iter()
+                    .find(|chat| current.as_deref() != Some(chat.id.as_str()));
+                match next {
+                    Some(chat) => {
+                        self.page = Page::Chats;
+                        self.open_chat(chat.id.clone());
+                        self.unread_focus =
+                            Some(crate::account::UnreadFocus::Chat { chat: chat.id });
+                    }
+                    None => {
+                        self.unread_focus = Some(crate::account::UnreadFocus::Deck { index: 0 });
+                    }
+                }
             }
             Action::NavigateBack => self.navigate_back(ctx),
             Action::NavigateForward => self.navigate_forward(ctx),

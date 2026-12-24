@@ -186,6 +186,8 @@ pub struct Account {
     pub view_once_messages: HashMap<ChatId, HashSet<String>>,
     /// Chat we last sent a voice-recording chatstate to, so we pause cleanly.
     pub recording_chat: Option<ChatId>,
+    /// Active Unread Private Focus session (centered avatar deck or focused chat reply).
+    pub unread_focus: Option<UnreadFocus>,
     /// Whether the composer for a new status is open, with its text,
     /// background, and picked picture and caption.
     pub status_composing: bool,
@@ -211,6 +213,15 @@ pub struct Account {
     pub communities_search: String,
     /// Subgroups whose join request is currently in flight.
     pub joining_subgroups: HashSet<ChatId>,
+}
+
+/// Full-screen distraction-free focus mode for unread private (1-on-1) chats.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UnreadFocus {
+    /// Clean centered screen showing one unread private contact (avatar + name) at a time.
+    Deck { index: usize },
+    /// Replying inside a private chat opened from the deck, with a Next Unread bar at top.
+    Chat { chat: ChatId },
 }
 
 /// A status draft as the composer holds it.
@@ -362,6 +373,7 @@ impl Account {
             deleted_messages: HashMap::new(),
             view_once_messages: HashMap::new(),
             recording_chat: None,
+            unread_focus: None,
             status_composing: false,
             status_text: String::new(),
             status_background: crate::ui::updates::BACKGROUNDS[0],
