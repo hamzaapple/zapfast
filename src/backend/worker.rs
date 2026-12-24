@@ -3674,13 +3674,34 @@ impl Worker {
         }
     }
 
-    /// Emits local per-chat deleted/view-once message flags to the UI.
+    /// Extracts the editable text or caption carried by `content` for edit history.
+    fn editable_text(content: &Content) -> Option<&str> {
+        match content {
+            Content::Text { text, .. } => Some(text.as_str()),
+            Content::Interactive { text, card } => card
+                .as_ref()
+                .filter(|c| !c.body.is_empty())
+                .map(|c| c.body.as_str())
+                .or(Some(text.as_str())),
+            Content::Image { caption, .. }
+            | Content::Video { caption, .. }
+            | Content::Document { caption, .. } => caption.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// Emits local per-chat deleted/view-once message flags and edit history to the UI.
     fn emit_message_flags(&self, chat: &str) {
         if let Ok((deleted, view_once)) = self.archive.message_flags(chat) {
+            let edits = self
+                .archive
+                .message_edits_for_chat(chat)
+                .unwrap_or_default();
             self.emit(Event::MessageFlags {
                 chat: chat.to_owned(),
                 deleted,
                 view_once,
+                edits,
             });
         }
     }
@@ -6258,6 +6279,10 @@ impl Worker {
                         // and downloaded file. Any other edit replaces the
                         // content, keeping only downloaded media.
                         let existing = self.archive.message(&chat, &target).ok().flatten();
+                        let previous_text = existing
+                            .as_ref()
+                            .and_then(|msg| Self::editable_text(&msg.content))
+                            .map(str::to_owned);
                         if let Some(existing) = &existing {
                             let mut captioned = existing.content.clone();
                             if captioned.apply_caption_edit(&content) {
@@ -6267,10 +6292,23 @@ impl Worker {
                                 content.keep_attachment_details(&existing.content);
                             }
                         }
+                        let new_text = Self::editable_text(&content);
                         if let Ok(true) = self
                             .archive
                             .set_edited_content(&chat, &target, &content, &mentions)
                         {
+                            if let Some(prev) = previous_text
+                                && Some(prev.as_str()) != new_text
+                                && !prev.trim().is_empty()
+                            {
+                                let _ = self.archive.record_message_edit(
+                                    &chat,
+                                    &target,
+                                    info.timestamp.as_secs(),
+                                    &prev,
+                                );
+                                self.emit_message_flags(&chat);
+                            }
                             self.emit_message(&chat, &target);
                             self.emit_chat(&chat);
                             self.media_changed(
@@ -8501,6 +8539,13 @@ impl Worker {
                 caption,
                 audience,
             } => self.send_status_image(attempt, path, caption, audience),
+            Command::SendStatusVideo {
+                attempt,
+                path,
+                duration,
+                caption,
+                audience,
+            } => self.send_status_video(attempt, path, duration, caption, audience),
             Command::PickStatusImage { token } => self.pick_status_image(token),
             Command::MarkStatusViewed {
                 id,
@@ -13087,10 +13132,24 @@ impl Worker {
             (Ok((content, mentions)), Some(edits)) if generation > edits.applied => {
                 edits.applied = generation;
                 let old = self.archive.message(&chat, &id).ok().flatten();
+                let previous_text = old
+                    .as_ref()
+                    .and_then(|msg| Self::editable_text(&msg.content))
+                    .map(str::to_owned);
+                let new_text = Self::editable_text(&content);
                 if let Ok(true) = self
                     .archive
                     .set_edited_content(&chat, &id, &content, &mentions)
                 {
+                    if let Some(prev) = previous_text
+                        && Some(prev.as_str()) != new_text
+                        && !prev.trim().is_empty()
+                    {
+                        let _ =
+                            self.archive
+                                .record_message_edit(&chat, &id, crate::util::now(), &prev);
+                        self.emit_message_flags(&chat);
+                    }
                     self.emit_message(&chat, &id);
                     self.emit_chat(&chat);
                     self.media_changed(&chat, old.as_ref().map(|old| &old.content), Some(&content));

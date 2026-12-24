@@ -358,16 +358,19 @@ pub(crate) fn header_rect_id() -> egui::Id {
 
 /// The pane's header, as tall as the chat header and laid out as it is: a
 /// picture when the pane shows a person's posts, the title with a line
-/// under it, and Close at the right. Returns whether Close was clicked.
+/// under it, an optional Reshare button, and Close at the right. Returns
+/// `(close_clicked, reshare_clicked)`.
 fn header(
     app: &mut App,
     ui: &mut egui::Ui,
     person: Option<(&str, &str)>,
     title: &str,
     subtitle: Option<&str>,
-) -> bool {
+    show_reshare: bool,
+) -> (bool, bool) {
     let palette = app.palette;
     let mut close = false;
+    let mut reshare = false;
     let rect = Frame::new()
         .fill(palette.panel)
         .inner_margin(Margin::symmetric(14, 8))
@@ -387,6 +390,10 @@ fn header(
                         gettext(app.locale, "Close").as_ref(),
                     )
                     .clicked();
+                    if show_reshare {
+                        ui.add_space(6.0);
+                        reshare = reshare_button(ui, &palette, app.locale).clicked();
+                    }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         if let Some((name, id)) = person {
                             let picture = app.avatar(id);
@@ -446,7 +453,49 @@ fn header(
             palette.outline,
         );
     }
-    close
+    (close, reshare)
+}
+
+/// Compact accent pill button for resharing any status update (text, photo, or video).
+fn reshare_button(ui: &mut egui::Ui, palette: &Palette, locale: Locale) -> egui::Response {
+    let label = gettext(locale, "Reshare");
+    let galley =
+        ui.painter()
+            .layout_no_wrap(label.into_owned(), theme::semibold(12.5), palette.accent);
+    let pad_x = 11.0;
+    let icon_size = 14.0;
+    let gap = 5.0;
+    let size = vec2(pad_x * 2.0 + icon_size + gap + galley.size().x, 28.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(gettext(locale, "Reshare to your status (works on any status)").as_ref());
+    let fill = if response.hovered() {
+        palette.accent.gamma_multiply(0.24)
+    } else {
+        palette.accent.gamma_multiply(0.14)
+    };
+    ui.painter().rect(
+        rect,
+        egui::CornerRadius::same(14),
+        fill,
+        egui::Stroke::new(1.0, palette.accent.gamma_multiply(0.5)),
+        egui::StrokeKind::Inside,
+    );
+    let icon_rect = Rect::from_min_size(
+        pos2(rect.left() + pad_x, rect.center().y - icon_size / 2.0),
+        Vec2::splat(icon_size),
+    );
+    theme::paint_icon(ui, Icon::Forward, icon_rect, icon_size, palette.accent);
+    ui.painter().galley(
+        pos2(
+            icon_rect.right() + gap,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        palette.accent,
+    );
+    response
 }
 
 /// The pane's body under its header, with [`PAD`] on every side.
@@ -495,14 +544,25 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
     }
     let stamp = crate::util::chat_stamp(locale, status.timestamp);
     let title = group.title(locale);
-    if header(
+    let can_reshare = matches!(
+        status.content,
+        Content::Text { .. } | Content::Image { .. } | Content::Video { .. }
+    );
+    let (close, reshare) = header(
         app,
         ui,
         Some((&group.name, &group.sender)),
         &title,
         Some(&stamp),
-    ) {
+        can_reshare,
+    );
+    if close {
         app.actions.push(Action::CloseStatusViewer);
+    }
+    if reshare {
+        app.actions.push(Action::ReshareStatus {
+            id: status.id.clone(),
+        });
     }
     let mut actions = Vec::new();
     body(&palette, ui, |ui| {
@@ -1170,12 +1230,21 @@ fn progress(ui: &mut egui::Ui, palette: &Palette, count: usize, index: usize) {
     }
 }
 
-/// Where a new status is written: text on a background, or a picture with a
-/// caption, and the button that posts it.
+/// Where a new status is written: text on a background, or a picture/video
+/// with a caption, and the button that posts it.
 fn composer(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let locale = app.locale;
-    if header(app, ui, None, gettext(locale, "New status").as_ref(), None) {
+    if header(
+        app,
+        ui,
+        None,
+        gettext(locale, "New status").as_ref(),
+        None,
+        false,
+    )
+    .0
+    {
         app.actions.push(Action::ComposeStatus);
     }
     let posting = app.status_posting.is_some();
@@ -1240,6 +1309,165 @@ fn composer(app: &mut App, ui: &mut egui::Ui) {
             );
             return;
         }
+        if let Some((path, duration)) = app.status_video.clone() {
+            const PREVIEW_ID: &str = "status-compose-video";
+            ui.painter().rect_filled(card, radius, palette.surface);
+            let area = card.shrink(PAD);
+            let playing = app.video.status(PREVIEW_ID);
+            if playing.is_some() {
+                app.video.saw(PREVIEW_ID);
+            }
+            let frame = playing.as_ref().and_then(|state| state.frame.clone());
+            let video_rect = match &frame {
+                Some(tex) => {
+                    let shape = tex.resolution_vec2();
+                    let scale =
+                        (area.width() / shape.x.max(1.0)).min(area.height() / shape.y.max(1.0));
+                    Rect::from_center_size(area.center(), shape * scale)
+                }
+                None => area,
+            };
+            match &frame {
+                Some(tex) => {
+                    ui.painter().image(
+                        tex.id(),
+                        video_rect,
+                        Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                        Color32::WHITE,
+                    );
+                }
+                None => {
+                    let box_rect = Rect::from_center_size(
+                        area.center(),
+                        vec2(area.width().min(360.0), area.height().min(220.0)),
+                    );
+                    ui.painter().rect_filled(
+                        box_rect,
+                        egui::CornerRadius::same(12),
+                        palette.window.gamma_multiply(0.65),
+                    );
+                    let disc = Rect::from_center_size(
+                        pos2(box_rect.center().x, box_rect.center().y - 18.0),
+                        Vec2::splat(56.0),
+                    );
+                    ui.painter().circle_filled(
+                        disc.center(),
+                        28.0,
+                        palette.accent.gamma_multiply(0.22),
+                    );
+                    theme::paint_icon(ui, Icon::Play, disc, 26.0, palette.accent);
+                    let name = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("video.mp4");
+                    let sub = match duration {
+                        Some(secs) if secs > 0 => format!(
+                            "{} · {}",
+                            gettext(locale, "Video status"),
+                            crate::util::duration(secs)
+                        ),
+                        _ => gettext(locale, "Video status · Click to preview").into_owned(),
+                    };
+                    let mut info = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(Rect::from_min_max(
+                                pos2(box_rect.left() + 12.0, disc.bottom() + 10.0),
+                                pos2(box_rect.right() - 12.0, box_rect.bottom() - 8.0),
+                            ))
+                            .layout(Layout::top_down(Align::Center)),
+                    );
+                    widgets::line(
+                        &info,
+                        name,
+                        theme::semibold(13.5),
+                        palette.text,
+                        box_rect.width() - 24.0,
+                        1,
+                    )
+                    .show(&mut info, palette.text);
+                    info.add_space(3.0);
+                    theme::text(&mut info, sub, theme::regular(12.0), palette.secondary);
+                }
+            }
+            let click_resp = ui
+                .interact(
+                    video_rect,
+                    ui.scope_id().with("status-compose-video-click"),
+                    Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if click_resp.clicked() {
+                actions.push(Action::PlayVideo {
+                    message: PREVIEW_ID.to_owned(),
+                    path: path.clone(),
+                });
+            }
+            if let Some(state) = playing {
+                crate::ui::conversation::video_controls(
+                    ui,
+                    &crate::ui::conversation::VideoControls {
+                        player: &app.video,
+                        locale,
+                        accent: palette.accent,
+                        expanded: false,
+                        window: false,
+                    },
+                    PREVIEW_ID,
+                    &path,
+                    controls_area(video_rect, area),
+                    &state,
+                    &mut actions,
+                );
+            }
+            ui.allocate_ui_with_layout(
+                vec2(ui.available_width(), CONTROLS),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = GAP;
+                    if theme::icon_button(
+                        ui,
+                        Icon::Trash,
+                        18.0,
+                        palette.secondary,
+                        palette.text,
+                        gettext(locale, "Remove the video").as_ref(),
+                    )
+                    .clicked()
+                    {
+                        app.status_video = None;
+                    }
+                    audience_button(app, ui);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = GAP;
+                        let post = ui.add_enabled_ui(!posting, |ui| {
+                            theme::icon_button(
+                                ui,
+                                Icon::Send,
+                                18.0,
+                                palette.accent,
+                                palette.accent,
+                                gettext(locale, "Post").as_ref(),
+                            )
+                        });
+                        if post.inner.clicked() {
+                            let caption = (!app.status_caption.trim().is_empty())
+                                .then(|| app.status_caption.trim().to_owned());
+                            actions.push(Action::PostStatusVideo {
+                                path: path.clone(),
+                                duration,
+                                caption,
+                            });
+                        }
+                        ui.add(
+                            egui::TextEdit::singleline(&mut app.status_caption)
+                                .hint_text(gettext(locale, "Caption").as_ref())
+                                .desired_width(ui.available_width()),
+                        );
+                    });
+                },
+            );
+            return;
+        }
         ui.painter()
             .rect_filled(card, radius, background_color(app.status_background));
         let mut field = ui.new_child(egui::UiBuilder::new().max_rect(card.shrink(PAD)));
@@ -1291,7 +1519,7 @@ fn composer(app: &mut App, ui: &mut egui::Ui) {
                         18.0,
                         palette.secondary,
                         palette.text,
-                        gettext(locale, "Add a picture").as_ref(),
+                        gettext(locale, "Add a photo or video").as_ref(),
                     )
                     .clicked()
                     {

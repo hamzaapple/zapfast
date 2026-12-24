@@ -74,6 +74,28 @@ impl Archive {
                     AND c.parent = messages.id AND c.sender = messages.sender)",
             [target],
         )?;
+        transaction.execute(
+            "INSERT INTO message_flags (chat, id, deleted_remotely, view_once)
+             SELECT ?2, f.id, f.deleted_remotely, f.view_once FROM message_flags f
+             WHERE f.chat = ?1
+             ON CONFLICT(chat, id) DO UPDATE SET
+                deleted_remotely = MAX(message_flags.deleted_remotely, excluded.deleted_remotely),
+                view_once = MAX(message_flags.view_once, excluded.view_once)",
+            params![source, target],
+        )?;
+        transaction.execute("DELETE FROM message_flags WHERE chat = ?1", [source])?;
+        transaction.execute(
+            "INSERT INTO message_edits (chat, id, edited_at, previous_text)
+             SELECT ?2, e.id, e.edited_at, e.previous_text FROM message_edits e
+             WHERE e.chat = ?1
+               AND NOT EXISTS (
+                   SELECT 1 FROM message_edits dst
+                   WHERE dst.chat = ?2 AND dst.id = e.id
+                     AND dst.edited_at = e.edited_at AND dst.previous_text = e.previous_text
+               )",
+            params![source, target],
+        )?;
+        transaction.execute("DELETE FROM message_edits WHERE chat = ?1", [source])?;
         Ok(())
     }
 }

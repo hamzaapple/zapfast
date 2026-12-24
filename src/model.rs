@@ -3625,12 +3625,23 @@ pub enum Action {
         text: String,
         background: u32,
     },
-    /// Picks a picture for the status composer.
+    /// Picks a picture or video for the status composer.
     PickStatusImage,
     /// Posts the composer's picture with its caption.
     PostStatusImage {
         path: PathBuf,
         caption: Option<String>,
+    },
+    /// Posts the composer's video with its caption.
+    PostStatusVideo {
+        path: PathBuf,
+        duration: Option<u32>,
+        caption: Option<String>,
+    },
+    /// Reshares any status update (text, photo, or video) into the composer,
+    /// even when the original poster disabled resharing.
+    ReshareStatus {
+        id: String,
     },
     /// The viewer shows this status: it is marked viewed here and on
     /// WhatsApp, if the window shows it to the person.

@@ -622,6 +622,15 @@ pub enum Command {
         caption: Option<String>,
         audience: crate::settings::StatusAudience,
     },
+    /// Posts a video status, `path` pointing at the video; `caption` rides
+    /// along with it.
+    SendStatusVideo {
+        attempt: u64,
+        path: PathBuf,
+        duration: Option<u32>,
+        caption: Option<String>,
+        audience: crate::settings::StatusAudience,
+    },
     /// Picks a picture for a status post with the desktop picker; `token`
     /// comes back with the answer, so a late pick cannot fill a newer draft.
     PickStatusImage {
@@ -1827,11 +1836,13 @@ pub enum Event {
         sender_name: Option<String>,
         emoji: String,
     },
-    /// Per-chat local badges: remotely deleted (kept locally) and unwrapped view-once ids.
+    /// Per-chat local badges: remotely deleted (kept locally), unwrapped view-once ids,
+    /// and AyuGram-style edit history (message_id -> Vec<(edited_at, previous_text)>).
     MessageFlags {
         chat: ChatId,
         deleted: std::collections::HashSet<String>,
         view_once: std::collections::HashSet<String>,
+        edits: std::collections::HashMap<String, Vec<(i64, String)>>,
     },
     /// One video frame for the call screen: our own preview, the peer's picture, or both.
     CallVideo {

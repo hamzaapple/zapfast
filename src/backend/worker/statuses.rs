@@ -606,6 +606,121 @@ impl Worker {
         });
     }
 
+    pub(super) fn send_status_video(
+        &mut self,
+        attempt: u64,
+        path: PathBuf,
+        duration: Option<u32>,
+        caption: Option<String>,
+        audience: crate::settings::StatusAudience,
+    ) {
+        let Some((client, recipients, privacy)) = self.status_send_target(attempt, &audience)
+        else {
+            return;
+        };
+        let options = whatsapp_rust::StatusSendOptions::default().with_privacy(privacy);
+        let session = self.account_session;
+        let commands = self.commands.clone();
+        tokio::spawn(async move {
+            let send = async {
+                let data = tokio::fs::read(&path)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                let size = data.len() as u64;
+                let poster = {
+                    let bytes = data.clone();
+                    tokio::task::spawn_blocking(move || crate::animation::poster(&bytes))
+                        .await
+                        .ok()
+                        .flatten()
+                };
+                let thumbnail = poster
+                    .as_ref()
+                    .and_then(|poster| poster.picture.clone())
+                    .and_then(|picture| thumbnail_jpeg(&image::DynamicImage::ImageRgb8(picture)))
+                    .or_else(|| {
+                        encode_jpeg(&image::DynamicImage::new_rgb8(16, 16), 70).ok()
+                    })
+                    .unwrap_or_default();
+                let width = poster.as_ref().map(|poster| poster.width);
+                let height = poster.as_ref().map(|poster| poster.height);
+                let seconds = duration
+                    .filter(|secs| *secs > 0)
+                    .or_else(|| poster.as_ref().map(|poster| poster.seconds))
+                    .unwrap_or(0);
+                let upload = client
+                    .upload(data, MediaType::Video, UploadOptions::default())
+                    .await
+                    .map_err(|error| error.to_string())?;
+                let first = client
+                    .status()
+                    .send_video(
+                        upload.clone(),
+                        thumbnail.clone(),
+                        seconds,
+                        caption.as_deref(),
+                        &recipients,
+                        options.clone(),
+                    )
+                    .await;
+                let sent = match first {
+                    Ok(sent) => sent,
+                    Err(first_error) => {
+                        log::warn!(
+                            "status video send failed, retrying with refreshed devices: {first_error}"
+                        );
+                        client
+                            .status()
+                            .send_video(
+                                upload,
+                                thumbnail,
+                                seconds,
+                                caption.as_deref(),
+                                &recipients,
+                                options.with_device_freshness(whatsapp_rust::Freshness::Refresh),
+                            )
+                            .await
+                            .map_err(|error| {
+                                log::warn!("status video post failed: {error}");
+                                error.to_string()
+                            })?
+                    }
+                };
+                Ok::<_, String>((sent, size, width, height, seconds))
+            }
+            .await;
+            let command = match send {
+                Ok((sent, size, width, height, seconds)) => Command::StatusPosted {
+                    session,
+                    attempt,
+                    id: sent.message_id.to_string(),
+                    content: Content::Video {
+                        caption,
+                        media: Media {
+                            mime: "video/mp4".to_owned(),
+                            size,
+                            width,
+                            height,
+                            album: None,
+                            path: Some(path),
+                            state: Default::default(),
+                        },
+                        seconds: (seconds > 0).then_some(seconds),
+                        gif: false,
+                        note: false,
+                    },
+                    background: None,
+                },
+                Err(error) => Command::StatusFailed {
+                    session,
+                    attempt,
+                    error,
+                },
+            };
+            let _ = commands.send(command);
+        });
+    }
+
     /// Files a status we posted, so it shows among our own updates.
     pub(super) fn status_posted(
         &mut self,
@@ -767,7 +882,7 @@ impl Worker {
         self.emit(Event::StatusReacted { id, emoji });
     }
 
-    /// Picks a picture for a status post with the desktop picker.
+    /// Picks a picture or video for a status post with the desktop picker.
     pub(super) fn pick_status_image(&self, token: u64) {
         let events = self.events.clone();
         let waker = self.waker.clone();
@@ -776,11 +891,13 @@ impl Worker {
             let path = rfd::FileDialog::new()
                 .set_title(crate::i18n::gettext(
                     locale,
-                    "Choose a picture for your status",
+                    "Choose a photo or video for your status",
                 ))
                 .add_filter(
-                    crate::i18n::gettext(locale, "Images"),
-                    &["jpg", "jpeg", "png", "webp", "gif"],
+                    crate::i18n::gettext(locale, "Photos and videos"),
+                    &[
+                        "jpg", "jpeg", "png", "webp", "gif", "mp4", "mov", "mkv", "webm", "m4v",
+                    ],
                 )
                 .pick_file();
             let _ = events.send(Event::StatusImagePicked { token, path });

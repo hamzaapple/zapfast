@@ -2924,6 +2924,8 @@ struct View<'a> {
     deleted: Option<&'a HashSet<String>>,
     /// Ids of unwrapped view-once media messages in this chat.
     view_once: Option<&'a HashSet<String>>,
+    /// Edit history (previous text versions) for edited messages in this chat.
+    edits: Option<&'a HashMap<String, Vec<(i64, String)>>>,
     /// Active pins of this chat, for the notices in the transcript.
     pin_notices: &'a [crate::archive::Pinned],
     reaction: Option<&'a str>,
@@ -3410,6 +3412,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         pins: app.pins.get(&chat.id),
         deleted: app.deleted_messages.get(&chat.id),
         view_once: app.view_once_messages.get(&chat.id),
+        edits: app.message_edits.get(&chat.id),
         pin_notices: app
             .chat_pins
             .get(&chat.id)
@@ -6362,6 +6365,57 @@ fn bubble_frame(
                 None => content(ui, view, message, cap, reserve, actions),
             }
         };
+        let edit_history = view
+            .edits
+            .and_then(|map| map.get(&last.id))
+            .filter(|list| !list.is_empty());
+        if let Some(history) = edit_history {
+            ui.add_space(4.0);
+            let box_width = (settled.unwrap_or(cap) - 16.0).clamp(120.0, cap);
+            Frame::new()
+                .fill(palette.window.gamma_multiply(0.32))
+                .stroke(egui::Stroke::new(1.0, palette.outline.gamma_multiply(0.7)))
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(Margin::symmetric(8, 5))
+                .show(ui, |ui| {
+                    ui.set_max_width(box_width);
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    for (idx, (edited_at, prev_text)) in history.iter().enumerate() {
+                        if idx > 0 {
+                            ui.add_space(2.0);
+                        }
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            theme::icon(ui, Icon::Pencil, 11.0, palette.secondary);
+                            let label = if history.len() == 1 {
+                                format!(
+                                    "{} · {}",
+                                    crate::i18n::gettext(view.locale, "Before edit"),
+                                    crate::util::clock(*edited_at)
+                                )
+                            } else {
+                                format!(
+                                    "{} #{} · {}",
+                                    crate::i18n::gettext(view.locale, "Before edit"),
+                                    idx + 1,
+                                    crate::util::clock(*edited_at)
+                                )
+                            };
+                            theme::text(ui, label, theme::semibold(10.5), palette.secondary);
+                        });
+                        widgets::paragraph(
+                            ui,
+                            prev_text,
+                            theme::regular(12.5),
+                            palette.secondary,
+                            box_width,
+                            Align::Min,
+                        )
+                        .show(ui, palette.secondary);
+                    }
+                });
+        }
+        let slot = if edit_history.is_some() { None } else { slot };
         if over_picture && let Some(picture) = slot {
             footer_over_picture(ui, view, message, picture, starred, pinned, actions);
         } else {
@@ -8140,6 +8194,7 @@ pub(crate) fn list_menu(
         pins: app.pins.get(&message.chat),
         deleted: app.deleted_messages.get(&message.chat),
         view_once: app.view_once_messages.get(&message.chat),
+        edits: app.message_edits.get(&message.chat),
         pin_notices: &[],
     };
     context_menu(ui, &view, message, MenuOrigin::List, actions);
@@ -10156,7 +10211,17 @@ fn album_tile(
     actions: &mut Vec<Action>,
 ) -> Option<Rect> {
     let media = message.content.media()?;
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let tile_sense = if media.path.is_some() {
+        Sense::click_and_drag()
+    } else {
+        Sense::click()
+    };
+    let (rect, response) = ui.allocate_exact_size(size, tile_sense);
+    if let Some(path) = &media.path
+        && response.drag_started_by(egui::PointerButton::Primary)
+    {
+        crate::drag_out::start_file_drag(ui.ctx(), path, None);
+    }
     let kind = if matches!(message.content, Content::Image { .. }) {
         crate::i18n::gettext(view.locale, "Photo")
     } else {
@@ -11387,7 +11452,7 @@ fn picture(
                 media.width.unwrap_or(180) as f32,
                 media.height.unwrap_or(180) as f32,
             );
-            let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+            let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
             let mut unreadable = false;
             if ui.is_rect_visible(rect) {
                 // An audio sticker moves while its sound plays, in step with it.
@@ -11419,11 +11484,16 @@ fn picture(
             }
             if unreadable {
                 actions.push(unreadable_media(view, message, path));
-            } else if response
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                .clicked()
-            {
-                actions.push(Action::PreviewSticker(path.clone()));
+            } else {
+                if response.drag_started_by(egui::PointerButton::Primary) {
+                    crate::drag_out::start_file_drag(ui.ctx(), path, None);
+                }
+                if response
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    actions.push(Action::PreviewSticker(path.clone()));
+                }
             }
             return rect;
         }
@@ -11466,9 +11536,12 @@ fn picture(
                     image
                         .fit_to_exact_size(size)
                         .corner_radius(if sticker.is_some() { 0.0 } else { radius })
-                        .sense(Sense::click()),
+                        .sense(Sense::click_and_drag()),
                 );
                 let rect = response.rect;
+                if response.drag_started_by(egui::PointerButton::Primary) {
+                    crate::drag_out::start_file_drag(ui.ctx(), path, None);
+                }
                 if response
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
@@ -11886,7 +11959,17 @@ fn video(
         limit,
         PICTURE_HEIGHT.min(limit * 1.3),
     );
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let video_sense = if media.path.is_some() {
+        Sense::click_and_drag()
+    } else {
+        Sense::click()
+    };
+    let (rect, response) = ui.allocate_exact_size(size, video_sense);
+    if let Some(path) = &media.path
+        && response.drag_started_by(egui::PointerButton::Primary)
+    {
+        crate::drag_out::start_file_drag(ui.ctx(), path, None);
+    }
     let playing = match (&media.path, gif) {
         (Some(path), true) => Some(animation::frame(
             ui,
@@ -12602,18 +12685,33 @@ fn attachment(
             response.rect,
         );
     });
+    let sense = if media.path.is_some() {
+        Sense::click_and_drag()
+    } else {
+        Sense::click()
+    };
     let response = ui
         .interact(
             response.rect,
             ui.scope_id().with(("attachment", &message.id)),
-            Sense::click(),
+            sense,
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response = if cut {
-        response.on_hover_text(title)
-    } else {
-        response
+    let response = match (cut, media.path.is_some()) {
+        (true, true) => response.on_hover_text(format!(
+            "{title}\n{}",
+            crate::i18n::gettext(view.locale, "Drag to copy anywhere")
+        )),
+        (true, false) => response.on_hover_text(title),
+        (false, true) => response
+            .on_hover_text(crate::i18n::gettext(view.locale, "Drag to copy anywhere").as_ref()),
+        (false, false) => response,
     };
+    if let Some(path) = &media.path
+        && response.drag_started_by(egui::PointerButton::Primary)
+    {
+        crate::drag_out::start_file_drag(ui.ctx(), path, Some(title));
+    }
     if response.clicked() && !auto {
         match &media.path {
             Some(path) => actions.push(Action::OpenFile(path.clone())),
@@ -14944,6 +15042,7 @@ END:VCARD"
             pins: None,
             deleted: None,
             view_once: None,
+            edits: None,
             pin_notices: &[],
         };
         check(&view);

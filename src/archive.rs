@@ -277,6 +277,18 @@ CREATE TABLE IF NOT EXISTS message_flags (
 CREATE TRIGGER IF NOT EXISTS delete_message_flags AFTER DELETE ON messages BEGIN
     DELETE FROM message_flags WHERE chat = OLD.chat AND id = OLD.id;
 END;
+-- Previous text versions of edited messages (AyuGram-style edit history).
+CREATE TABLE IF NOT EXISTS message_edits (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    edited_at INTEGER NOT NULL,
+    previous_text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS message_edits_by_chat ON message_edits (chat, id, seq);
+CREATE TRIGGER IF NOT EXISTS delete_message_edits AFTER DELETE ON messages BEGIN
+    DELETE FROM message_edits WHERE chat = OLD.chat AND id = OLD.id;
+END;
 ";
 
 const CHAT_COLUMNS: &str =
@@ -2529,6 +2541,65 @@ impl Archive {
             }
         }
         Ok((deleted, view_once))
+    }
+
+    /// Records the text a message held before an edit (AyuGram-style history).
+    /// Skips empty text and consecutive duplicates.
+    pub fn record_message_edit(
+        &self,
+        chat: &str,
+        id: &str,
+        edited_at: i64,
+        previous_text: &str,
+    ) -> Result<()> {
+        if previous_text.trim().is_empty() {
+            return Ok(());
+        }
+        let last: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT previous_text FROM message_edits
+                 WHERE chat = ?1 AND id = ?2
+                 ORDER BY seq DESC LIMIT 1",
+                params![chat, id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if last.as_deref() == Some(previous_text) {
+            return Ok(());
+        }
+        self.connection.execute(
+            "INSERT INTO message_edits (chat, id, edited_at, previous_text)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![chat, id, edited_at, previous_text],
+        )?;
+        Ok(())
+    }
+
+    /// Returns all recorded previous versions for edited messages in `chat`,
+    /// oldest version first (`message_id -> Vec<(edited_at, previous_text)>`).
+    pub fn message_edits_for_chat(
+        &self,
+        chat: &str,
+    ) -> Result<std::collections::HashMap<String, Vec<(i64, String)>>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, edited_at, previous_text FROM message_edits
+             WHERE chat = ?1 ORDER BY seq ASC",
+        )?;
+        let mut out: std::collections::HashMap<String, Vec<(i64, String)>> =
+            std::collections::HashMap::new();
+        let rows = statement.query_map(params![chat], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (id, edited_at, previous_text) = row?;
+            out.entry(id).or_default().push((edited_at, previous_text));
+        }
+        Ok(out)
     }
 
     /// Messages filed as unsupported without a named kind, with their raw protobuf.

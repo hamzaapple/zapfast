@@ -190,16 +190,19 @@ pub struct Account {
     pub deleted_messages: HashMap<ChatId, HashSet<String>>,
     /// Per-chat message ids unwrapped from view-once media.
     pub view_once_messages: HashMap<ChatId, HashSet<String>>,
+    /// Per-chat edit history for edited messages: message_id -> Vec<(edited_at, previous_text)>.
+    pub message_edits: HashMap<ChatId, HashMap<String, Vec<(i64, String)>>>,
     /// Chat we last sent a voice-recording chatstate to, so we pause cleanly.
     pub recording_chat: Option<ChatId>,
     /// Active Unread Private Focus session (centered avatar deck or focused chat reply).
     pub unread_focus: Option<UnreadFocus>,
     /// Whether the composer for a new status is open, with its text,
-    /// background, and picked picture and caption.
+    /// background, and picked picture/video and caption.
     pub status_composing: bool,
     pub status_text: String,
     pub status_background: u32,
     pub status_image: Option<PathBuf>,
+    pub status_video: Option<(PathBuf, Option<u32>)>,
     pub status_caption: String,
     /// The post in flight, by its attempt number, with the draft it carries:
     /// kept until its answer, so a failed post leaves the draft to retry and
@@ -236,6 +239,7 @@ pub struct StatusDraft {
     pub text: String,
     pub background: u32,
     pub image: Option<PathBuf>,
+    pub video: Option<(PathBuf, Option<u32>)>,
     pub caption: String,
 }
 
@@ -246,6 +250,7 @@ impl Account {
             text: self.status_text.clone(),
             background: self.status_background,
             image: self.status_image.clone(),
+            video: self.status_video.clone(),
             caption: self.status_caption.clone(),
         }
     }
@@ -254,6 +259,7 @@ impl Account {
     pub fn clear_status_draft(&mut self) {
         self.status_text.clear();
         self.status_image = None;
+        self.status_video = None;
         self.status_caption.clear();
     }
 
@@ -381,12 +387,14 @@ impl Account {
             status_audience_search: String::new(),
             deleted_messages: HashMap::new(),
             view_once_messages: HashMap::new(),
+            message_edits: HashMap::new(),
             recording_chat: None,
             unread_focus: None,
             status_composing: false,
             status_text: String::new(),
             status_background: crate::ui::updates::BACKGROUNDS[0],
             status_image: None,
+            status_video: None,
             status_caption: String::new(),
             status_posting: None,
             status_attempt: 0,

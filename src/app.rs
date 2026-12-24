@@ -4554,7 +4554,22 @@ impl App {
                     && self.status_composing
                     && let Some(path) = path
                 {
-                    self.status_image = Some(path);
+                    let is_video =
+                        path.extension()
+                            .and_then(|ext| ext.to_str())
+                            .is_some_and(|ext| {
+                                matches!(
+                                    ext.to_ascii_lowercase().as_str(),
+                                    "mp4" | "mov" | "mkv" | "webm" | "m4v"
+                                )
+                            });
+                    if is_video {
+                        self.status_image = None;
+                        self.status_video = Some((path, None));
+                    } else {
+                        self.status_video = None;
+                        self.status_image = Some(path);
+                    }
                     self.status_caption.clear();
                 }
             }
@@ -4587,6 +4602,7 @@ impl App {
                 chat,
                 deleted,
                 view_once,
+                edits,
             } => {
                 if deleted.is_empty() {
                     self.deleted_messages.remove(&chat);
@@ -4596,7 +4612,12 @@ impl App {
                 if view_once.is_empty() {
                     self.view_once_messages.remove(&chat);
                 } else {
-                    self.view_once_messages.insert(chat, view_once);
+                    self.view_once_messages.insert(chat.clone(), view_once);
+                }
+                if edits.is_empty() {
+                    self.message_edits.remove(&chat);
+                } else {
+                    self.message_edits.insert(chat, edits);
                 }
             }
             Event::Labels(labels) => {
@@ -8779,6 +8800,96 @@ impl App {
                     caption,
                     audience,
                 });
+            }
+            Action::PostStatusVideo {
+                path,
+                duration,
+                caption,
+            } => {
+                self.status_attempt += 1;
+                let attempt = self.status_attempt;
+                let audience = self.account().settings.status_audience.clone();
+                self.status_posting = Some((attempt, self.status_draft()));
+                self.backend.send(Command::SendStatusVideo {
+                    attempt,
+                    path,
+                    duration,
+                    caption,
+                    audience,
+                });
+            }
+            Action::ReshareStatus { id } => {
+                let status = self.statuses.iter().find(|s| s.id == id).cloned();
+                if let Some(status) = status {
+                    match &status.content {
+                        Content::Text { text, .. } => {
+                            self.status_pick_token += 1;
+                            self.clear_status_draft();
+                            self.status_text = text.clone();
+                            self.status_background = status
+                                .background
+                                .unwrap_or(crate::ui::updates::BACKGROUNDS[0]);
+                            self.status_viewer = None;
+                            self.status_posting = None;
+                            self.status_composing = true;
+                        }
+                        Content::Image { caption, media, .. } => {
+                            if let Some(path) = media.path.as_ref().filter(|p| p.is_file()) {
+                                self.status_pick_token += 1;
+                                self.clear_status_draft();
+                                self.status_image = Some(path.clone());
+                                self.status_caption = caption.clone().unwrap_or_default();
+                                self.status_viewer = None;
+                                self.status_posting = None;
+                                self.status_composing = true;
+                            } else {
+                                self.backend.send(Command::FetchStatusMedia { id });
+                                self.toast(
+                                    crate::i18n::gettext(
+                                        self.locale,
+                                        "Downloading status photo first — click Reshare again once ready.",
+                                    )
+                                    .into_owned(),
+                                );
+                            }
+                        }
+                        Content::Video {
+                            caption,
+                            media,
+                            seconds,
+                            ..
+                        } => {
+                            if let Some(path) = media.path.as_ref().filter(|p| p.is_file()) {
+                                self.status_pick_token += 1;
+                                self.clear_status_draft();
+                                self.status_video = Some((path.clone(), *seconds));
+                                self.status_caption = caption.clone().unwrap_or_default();
+                                self.status_viewer = None;
+                                self.status_posting = None;
+                                self.status_composing = true;
+                            } else {
+                                self.status_videos_asked.insert(id.clone());
+                                self.backend.send(Command::FetchStatusMedia { id });
+                                self.toast(
+                                    crate::i18n::gettext(
+                                        self.locale,
+                                        "Downloading status video first — click Reshare again once ready.",
+                                    )
+                                    .into_owned(),
+                                );
+                            }
+                        }
+                        _ => {
+                            self.toast_error(
+                                crate::i18n::gettext(
+                                    self.locale,
+                                    "This status type cannot be reshared.",
+                                )
+                                .into_owned(),
+                            );
+                        }
+                    }
+                }
             }
             Action::RetryStatusMedia { id } => {
                 self.status_videos_asked.insert(id.clone());
@@ -13667,14 +13778,16 @@ impl App {
 
     /// Handles dropped files and pasted images for the open chat.
     fn take_drops_and_pastes(&mut self, ctx: &egui::Context) {
+        let own_drag = crate::drag_out::is_own_drag_active();
         let (dropped, hovering) = ctx.input(|input| {
             let dropped: Vec<PathBuf> = input
                 .raw
                 .dropped_files
                 .iter()
                 .map(|file| file.path().to_path_buf())
+                .filter(|path| !crate::drag_out::is_own_drag_path(path))
                 .collect();
-            let hovering = !input.raw.hovered_files.is_empty();
+            let hovering = !own_drag && !input.raw.hovered_files.is_empty();
             (dropped, hovering)
         });
         self.dropping = hovering && self.open_chat.is_some();
