@@ -645,6 +645,46 @@ fn sections(app: &App) -> Vec<Section> {
         "",
         |settings| &mut settings.send_typing,
     );
+    privacy.row(
+        translated(locale, "Keep deleted messages locally"),
+        translated(
+            locale,
+            "Show a Deleted badge while keeping received text and media.",
+        ),
+        move |ui, app| {
+            let mut value = app.account().settings.keep_revoked_messages;
+            let response = widgets::switch(ui, &mut value);
+            if response.changed() {
+                app.account_mut().settings.keep_revoked_messages = value;
+                let open_view_once = app.account().settings.open_view_once;
+                app.account_mut().mark_settings_dirty();
+                app.backend.send(crate::backend::Command::SetLocalPrivacy {
+                    keep_revoked: value,
+                    open_view_once,
+                });
+            }
+        },
+    );
+    privacy.row(
+        translated(locale, "Open view-once media locally"),
+        translated(
+            locale,
+            "Display view-once photos, videos and voice notes whenever media arrives.",
+        ),
+        move |ui, app| {
+            let mut value = app.account().settings.open_view_once;
+            let response = widgets::switch(ui, &mut value);
+            if response.changed() {
+                app.account_mut().settings.open_view_once = value;
+                let keep_revoked = app.account().settings.keep_revoked_messages;
+                app.account_mut().mark_settings_dirty();
+                app.backend.send(crate::backend::Command::SetLocalPrivacy {
+                    keep_revoked,
+                    open_view_once: value,
+                });
+            }
+        },
+    );
     app_lock_rows(app, &mut privacy);
     privacy.row(
         translated(locale, "Blocked contacts"),

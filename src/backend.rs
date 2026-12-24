@@ -260,6 +260,11 @@ pub enum Command {
         chat: ChatId,
         composing: bool,
     },
+    /// Updates our voice-recording state in a chat.
+    Recording {
+        chat: ChatId,
+        recording: bool,
+    },
     SetChatExportAllowed(bool),
     ExportChat {
         request: u64,
@@ -289,6 +294,13 @@ pub enum Command {
     MarkRead {
         chat: ChatId,
         receipts: bool,
+    },
+    /// Marks a chat read locally in the archive without sending receipts or phone read sync.
+    MarkReadLocal(ChatId),
+    /// Updates local privacy retention flags in the worker.
+    SetLocalPrivacy {
+        keep_revoked: bool,
+        open_view_once: bool,
     },
     /// Marks a chat with nothing pending as unread, here and on the phone.
     MarkUnread(ChatId),
@@ -618,6 +630,18 @@ pub enum Command {
         id: String,
         sender: String,
         receipts: bool,
+    },
+    /// Replies to a contact's status update with text (delivered as a quoted DM).
+    ReplyStatus {
+        id: String,
+        sender: ChatId,
+        text: String,
+    },
+    /// Reacts to a contact's status update (e.g. heart / emoji, or empty to clear).
+    ReactStatus {
+        id: String,
+        sender: ChatId,
+        emoji: String,
     },
     /// Downloads a status's picture or video from the post's stored
     /// protobuf: a video once the viewer shows it, either one again after a
@@ -1783,6 +1807,22 @@ pub enum Event {
     StatusImagePicked {
         token: u64,
         path: Option<PathBuf>,
+    },
+    /// A reply to a contact's status update was dispatched.
+    StatusReplied {
+        id: String,
+        sender: ChatId,
+    },
+    /// A reaction to a contact's status update was dispatched.
+    StatusReacted {
+        id: String,
+        emoji: String,
+    },
+    /// Per-chat local badges: remotely deleted (kept locally) and unwrapped view-once ids.
+    MessageFlags {
+        chat: ChatId,
+        deleted: std::collections::HashSet<String>,
+        view_once: std::collections::HashSet<String>,
     },
     /// One video frame for the call screen: our own preview, the peer's picture, or both.
     CallVideo {

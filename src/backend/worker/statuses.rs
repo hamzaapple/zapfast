@@ -568,6 +568,118 @@ impl Worker {
         self.emit_statuses();
     }
 
+    /// Replies directly to a contact's status update as a quoted DM to its author.
+    pub(super) fn reply_status(&mut self, id: String, sender: ChatId, text: String) {
+        let text = text.trim().to_owned();
+        if text.is_empty() {
+            return;
+        }
+        let (Some(client), Some(sender_jid)) = (self.connected_client(), Self::jid_of(&sender))
+        else {
+            self.emit(Event::Error(
+                crate::i18n::gettext(self.locale, "Not connected to WhatsApp").into_owned(),
+            ));
+            return;
+        };
+        let status = self.archive.status(&id).ok().flatten();
+        let summary = status
+            .as_ref()
+            .map(|row| row.content.summary())
+            .unwrap_or_else(|| crate::i18n::gettext(self.locale, "Status").into_owned());
+        let labelled = status.as_ref().map(|row| row.content.labelled());
+        let sender_name = status
+            .as_ref()
+            .and_then(|row| row.sender_name.clone())
+            .or_else(|| self.name_for(&sender));
+        let quoted_body = self
+            .archive
+            .status_raw(&id)
+            .ok()
+            .flatten()
+            .and_then(|raw| wa::Message::decode_from_slice(&raw).ok())
+            .unwrap_or_else(|| wa::Message::text(summary.clone()));
+        let status_jid = Jid::status_broadcast();
+        let mut context = whatsapp_rust::wacore::proto_helpers::build_quote_context_with_info(
+            id.clone(),
+            &sender_jid,
+            &status_jid,
+            &sender_jid,
+            &quoted_body,
+        );
+        silence_everyone(&mut context);
+        let (mut message, content, thumbnail) = self.compose_text(text, Some(context), &[], None);
+        let expiration = self.apply_ephemeral(&sender, &mut message);
+        let msg_id = client.generate_message_id().into_string();
+        let chat_name = sender_name.clone().unwrap_or_else(|| sender.clone());
+        let _ = self.archive.ensure_chat(&sender, &chat_name);
+        let shown = Quoted {
+            chat: Some(status_jid.to_string()),
+            id: id.clone(),
+            sender: sender.clone(),
+            sender_name,
+            summary,
+            labelled,
+            mentions: Vec::new(),
+        };
+        let row = Message {
+            id: msg_id.clone(),
+            chat: sender.clone(),
+            sender: self.me(),
+            sender_name: None,
+            from_me: true,
+            timestamp: crate::util::now(),
+            content,
+            status: Delivery::Pending,
+            delivered_at: None,
+            read_at: None,
+            quoted: Some(shown),
+            reactions: Vec::new(),
+            history_order: None,
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail,
+        };
+        self.store_message(row, Some(message.encode_to_vec()), None);
+        tokio::spawn(send_outgoing(
+            client,
+            self.commands.clone(),
+            sender.clone(),
+            sender_jid,
+            msg_id,
+            message,
+            expiration,
+            None,
+        ));
+        self.emit(Event::StatusReplied { id, sender });
+    }
+
+    /// Sends or clears a reaction (e.g. heart) on a contact's status update.
+    pub(super) fn react_status(&mut self, id: String, sender: ChatId, emoji: String) {
+        let Some(client) = self.connected_client() else {
+            self.emit(Event::Error(
+                crate::i18n::gettext(self.locale, "Not connected to WhatsApp").into_owned(),
+            ));
+            return;
+        };
+        let status_jid = Jid::status_broadcast();
+        let key = {
+            let mut proto = wa::MessageKey::default();
+            proto.remote_jid = Some(status_jid.to_string());
+            proto.from_me = Some(false);
+            proto.id = Some(id.clone());
+            proto.participant = Some(sender);
+            proto
+        };
+        let sent_emoji = emoji.clone();
+        tokio::spawn(async move {
+            if let Err(error) = client.send_reaction_raw(status_jid, key, &sent_emoji).await {
+                log::warn!("could not send a status reaction: {error}");
+            }
+        });
+        self.emit(Event::StatusReacted { id, emoji });
+    }
+
     /// Picks a picture for a status post with the desktop picker.
     pub(super) fn pick_status_image(&self, token: u64) {
         let events = self.events.clone();

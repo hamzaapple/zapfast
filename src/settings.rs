@@ -947,6 +947,24 @@ impl Settings {
     }
 }
 
+/// Per-chat privacy overrides (ghost controls for a specific contact or group).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChatPrivacy {
+    /// Do not send read receipts (blue ticks) or voice played receipts in this chat.
+    pub hide_read_receipts: bool,
+    /// Do not send typing or voice-recording indicators in this chat.
+    pub hide_typing: bool,
+    /// Do not send viewed receipts when watching this contact's Status updates.
+    pub hide_status_views: bool,
+}
+
+impl ChatPrivacy {
+    pub fn is_default(self) -> bool {
+        !self.hide_read_receipts && !self.hide_typing && !self.hide_status_views
+    }
+}
+
 /// Preferences that belong to one WhatsApp account.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -972,6 +990,12 @@ pub struct AccountSettings {
     /// The chip the Calls page last showed, as
     /// [`crate::model::CallFilter::key`] writes it; `None` shows every call.
     pub call_filter: Option<String>,
+    /// Per-chat stealth overrides (blue ticks, typing/recording, status views).
+    pub chat_privacy: std::collections::BTreeMap<String, ChatPrivacy>,
+    /// Keep locally archived messages when remotely deleted, marking them with a Deleted badge.
+    pub keep_revoked_messages: bool,
+    /// Unwrap and show view-once media locally whenever the media payload arrives.
+    pub open_view_once: bool,
 }
 
 impl Default for AccountSettings {
@@ -988,11 +1012,26 @@ impl Default for AccountSettings {
             history_prefetch: false,
             list_filter: None,
             call_filter: None,
+            chat_privacy: std::collections::BTreeMap::new(),
+            keep_revoked_messages: true,
+            open_view_once: true,
         }
     }
 }
 
 impl AccountSettings {
+    pub fn chat_privacy_for(&self, chat: &str) -> ChatPrivacy {
+        self.chat_privacy.get(chat).copied().unwrap_or_default()
+    }
+
+    pub fn set_chat_privacy(&mut self, chat: &str, privacy: ChatPrivacy) {
+        if privacy.is_default() {
+            self.chat_privacy.remove(chat);
+        } else {
+            self.chat_privacy.insert(chat.to_owned(), privacy);
+        }
+    }
+
     pub fn from_legacy(settings: &Settings) -> Self {
         Self {
             send_read_receipts: settings.send_read_receipts,
@@ -1006,6 +1045,9 @@ impl AccountSettings {
             history_prefetch: false,
             list_filter: None,
             call_filter: None,
+            chat_privacy: std::collections::BTreeMap::new(),
+            keep_revoked_messages: true,
+            open_view_once: true,
         }
     }
 

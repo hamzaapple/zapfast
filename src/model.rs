@@ -3647,6 +3647,23 @@ pub enum Action {
     FetchStatusVideo {
         id: String,
     },
+    /// Replies directly to a contact's status update (sent as a quoted DM).
+    ReplyStatus {
+        id: String,
+        sender: ChatId,
+        text: String,
+    },
+    /// Sends or toggles a reaction (like heart) on a contact's status update.
+    ReactStatus {
+        id: String,
+        sender: ChatId,
+        emoji: String,
+    },
+    /// Updates per-chat privacy overrides (blue ticks, typing/recording, status views).
+    SetChatPrivacy {
+        chat: ChatId,
+        privacy: crate::settings::ChatPrivacy,
+    },
     /// Answers the ringing incoming call.
     AnswerCall,
     /// Declines the ringing incoming call.

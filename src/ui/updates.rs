@@ -508,7 +508,10 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
     body(&palette, ui, |ui| {
         progress(ui, &palette, group.statuses.len(), index);
         ui.add_space(GAP);
-        let (card, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        let reply_bar_h = if status.from_me { 0.0 } else { 48.0 };
+        let avail = ui.available_size();
+        let card_size = vec2(avail.x, (avail.y - reply_bar_h).max(80.0));
+        let (card, _) = ui.allocate_exact_size(card_size, Sense::hover());
         ui.ctx()
             .data_mut(|data| data.insert_temp(card_rect_id(), card));
         post(app, ui, card, &status, &mut actions);
@@ -553,6 +556,10 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
         {
             actions.push(Action::NextStatus);
         }
+        if !status.from_me {
+            ui.add_space(10.0);
+            status_reply_bar(app, ui, &status, &mut actions);
+        }
     });
     // Arrow keys step through the run while no field holds the keyboard.
     if !ui.memory(|memory| memory.focused().is_some()) {
@@ -569,6 +576,128 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
 
 /// The round buttons on a card's edges that step through a run.
 const ARROW: f32 = 36.0;
+
+/// Reply input, quick emoji reactions, and Like heart button under a contact's status.
+fn status_reply_bar(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    status: &StatusUpdate,
+    actions: &mut Vec<Action>,
+) {
+    let palette = app.palette;
+    let locale = app.locale;
+    let current_reaction = app.status_liked.get(&status.id).cloned();
+    let liked = current_reaction.as_deref() == Some("💚");
+    let just_sent = app
+        .status_reply_sent
+        .as_ref()
+        .is_some_and(|(id, at)| id == &status.id && at.elapsed().as_secs_f32() < 2.5);
+    if just_sent {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(500));
+    }
+
+    ui.horizontal(|ui| {
+        ui.set_min_height(36.0);
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let quick = ["😂", "😮", "🔥", "🙏"];
+        let buttons_w = 38.0 + 38.0 + (quick.len() as f32 * 30.0) + 32.0;
+        let input_w = (ui.available_width() - buttons_w).max(120.0);
+
+        let hint = if just_sent {
+            gettext(locale, "Reply sent")
+        } else {
+            gettext(locale, "Reply to status…")
+        };
+        let response = ui.add_sized(
+            vec2(input_w, 34.0),
+            egui::TextEdit::singleline(&mut app.status_reply)
+                .hint_text(RichText::new(hint.as_ref()).color(palette.dim))
+                .margin(Margin::symmetric(12, 7)),
+        );
+        let submit = response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        let can_send = !app.status_reply.trim().is_empty();
+        let send_clicked = theme::icon_button(
+            ui,
+            Icon::Send,
+            18.0,
+            if can_send {
+                palette.accent
+            } else {
+                palette.dim
+            },
+            palette.accent,
+            gettext(locale, "Send reply").as_ref(),
+        )
+        .clicked();
+        if (submit || send_clicked) && can_send {
+            actions.push(Action::ReplyStatus {
+                id: status.id.clone(),
+                sender: status.sender.clone(),
+                text: app.status_reply.clone(),
+            });
+        }
+
+        // Quick reaction buttons
+        for emoji in quick {
+            let active = current_reaction.as_deref() == Some(emoji);
+            let btn = ui
+                .add(
+                    egui::Button::new(RichText::new(emoji).size(15.0))
+                        .fill(if active {
+                            palette.surface_active
+                        } else {
+                            Color32::TRANSPARENT
+                        })
+                        .corner_radius(egui::CornerRadius::same(14))
+                        .min_size(vec2(26.0, 28.0)),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if btn.clicked() {
+                actions.push(Action::ReactStatus {
+                    id: status.id.clone(),
+                    sender: status.sender.clone(),
+                    emoji: if active {
+                        String::new()
+                    } else {
+                        emoji.to_owned()
+                    },
+                });
+            }
+        }
+
+        // WhatsApp-style Like heart button (sends 💚 status reaction)
+        let heart_color = if liked {
+            palette.accent
+        } else {
+            palette.secondary
+        };
+        let heart_label = if liked {
+            gettext(locale, "Unlike status")
+        } else {
+            gettext(locale, "Like status")
+        };
+        let heart_btn = theme::icon_button(
+            ui,
+            Icon::Heart,
+            19.0,
+            heart_color,
+            palette.accent,
+            heart_label.as_ref(),
+        );
+        if heart_btn.clicked() {
+            actions.push(Action::ReactStatus {
+                id: status.id.clone(),
+                sender: status.sender.clone(),
+                emoji: if liked {
+                    String::new()
+                } else {
+                    "💚".to_owned()
+                },
+            });
+        }
+    });
+}
 
 /// One post on its card filling `card`: text on its background, a picture
 /// or video with its caption, or what WhatsApp sent that this page does not

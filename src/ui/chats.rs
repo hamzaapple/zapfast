@@ -2950,6 +2950,7 @@ fn context_menu(app: &mut App, ui: &mut fastframe_ui::MenuUi<'_>, chat: &Chat) {
     }
     sound_menu(app, ui, chat);
     voice_speed_menu(app, ui, chat);
+    privacy_menu(app, ui, chat);
     labels::chat_menu(app, ui, chat);
     let lock_label = if chat.locked {
         crate::i18n::gettext(locale, "Unlock chat")
@@ -3133,6 +3134,54 @@ fn voice_speed_menu(app: &mut App, ui: &mut fastframe_ui::MenuUi<'_>, chat: &Cha
                 });
                 ui.close();
             }
+        }
+    });
+}
+
+/// Per-chat stealth privacy overrides (blue ticks, typing/recording, status views).
+fn privacy_menu(app: &mut App, ui: &mut fastframe_ui::MenuUi<'_>, chat: &Chat) {
+    let locale = app.locale;
+    let current = app.account().settings.chat_privacy_for(&chat.id);
+    let label = crate::i18n::gettext(locale, "Privacy (Ghost)");
+    super::menu::submenu(ui, Icon::EyeOff, &label, |ui| {
+        if super::menu::item(
+            ui,
+            current.hide_read_receipts.then_some(Icon::Check),
+            &crate::i18n::gettext(locale, "Hide blue ticks (read & played)"),
+        ) {
+            let mut next = current;
+            next.hide_read_receipts = !next.hide_read_receipts;
+            app.actions.push(Action::SetChatPrivacy {
+                chat: chat.id.clone(),
+                privacy: next,
+            });
+            ui.close();
+        }
+        if super::menu::item(
+            ui,
+            current.hide_typing.then_some(Icon::Check),
+            &crate::i18n::gettext(locale, "Hide typing & recording"),
+        ) {
+            let mut next = current;
+            next.hide_typing = !next.hide_typing;
+            app.actions.push(Action::SetChatPrivacy {
+                chat: chat.id.clone(),
+                privacy: next,
+            });
+            ui.close();
+        }
+        if super::menu::item(
+            ui,
+            current.hide_status_views.then_some(Icon::Check),
+            &crate::i18n::gettext(locale, "Hide status views"),
+        ) {
+            let mut next = current;
+            next.hide_status_views = !next.hide_status_views;
+            app.actions.push(Action::SetChatPrivacy {
+                chat: chat.id.clone(),
+                privacy: next,
+            });
+            ui.close();
         }
     });
 }

@@ -4552,6 +4552,32 @@ impl App {
                     self.status_caption.clear();
                 }
             }
+            Event::StatusReplied { id, .. } => {
+                self.status_reply_sent = Some((id, Instant::now()));
+            }
+            Event::StatusReacted { id, emoji } => {
+                if emoji.is_empty() {
+                    self.status_liked.remove(&id);
+                } else {
+                    self.status_liked.insert(id, emoji);
+                }
+            }
+            Event::MessageFlags {
+                chat,
+                deleted,
+                view_once,
+            } => {
+                if deleted.is_empty() {
+                    self.deleted_messages.remove(&chat);
+                } else {
+                    self.deleted_messages.insert(chat.clone(), deleted);
+                }
+                if view_once.is_empty() {
+                    self.view_once_messages.remove(&chat);
+                } else {
+                    self.view_once_messages.insert(chat, view_once);
+                }
+            }
             Event::Labels(labels) => {
                 self.labels = labels;
                 self.prune_labels();
@@ -7145,10 +7171,15 @@ impl App {
             known.unread_mention = None;
         }
         // Clear local unread state regardless of receipt settings.
-        self.backend.send(Command::MarkRead {
-            chat: chat.to_owned(),
-            receipts: self.account().settings.send_read_receipts,
-        });
+        let privacy = self.account().settings.chat_privacy_for(chat);
+        if privacy.hide_read_receipts {
+            self.backend.send(Command::MarkReadLocal(chat.to_owned()));
+        } else {
+            self.backend.send(Command::MarkRead {
+                chat: chat.to_owned(),
+                receipts: self.account().settings.send_read_receipts,
+            });
+        }
     }
 
     /// Reminds the reader about a chat with nothing pending. A chat that
@@ -7561,11 +7592,21 @@ impl App {
         if !self.composing
             && self.account().settings.send_typing
             && let Some(chat) = self.open_chat.clone()
+            && !self.account().settings.chat_privacy_for(&chat).hide_typing
         {
             self.composing = true;
             self.backend.send(Command::Composing {
                 chat,
                 composing: true,
+            });
+        }
+    }
+
+    fn stop_recording_chatstate(&mut self) {
+        if let Some(chat) = self.recording_chat.take() {
+            self.backend.send(Command::Recording {
+                chat,
+                recording: false,
             });
         }
     }
@@ -8636,14 +8677,20 @@ impl App {
                 self.status_composing = false;
                 self.status_viewer = Some(sender);
                 self.status_index = 0;
+                self.status_reply.clear();
             }
-            Action::CloseStatusViewer => self.status_viewer = None,
+            Action::CloseStatusViewer => {
+                self.status_viewer = None;
+                self.status_reply.clear();
+            }
             Action::NextStatus => {
                 let last = self.shown_run().map_or(0, |run| run.len() - 1);
                 self.status_index = (self.status_index + 1).min(last);
+                self.status_reply.clear();
             }
             Action::PreviousStatus => {
                 self.status_index = self.status_index.saturating_sub(1);
+                self.status_reply.clear();
             }
             Action::ComposeStatus => {
                 self.status_composing = !self.status_composing;
@@ -8706,13 +8753,43 @@ impl App {
                     .find(|status| seen && status.id == id && !status.viewed)
                 {
                     status.viewed = true;
-                    let receipts = self.account().settings.send_read_receipts;
+                    let privacy = self.account().settings.chat_privacy_for(&sender);
+                    let receipts =
+                        self.account().settings.send_read_receipts && !privacy.hide_status_views;
                     self.backend.send(Command::MarkStatusViewed {
                         id,
                         sender,
                         receipts,
                     });
                 }
+            }
+            Action::ReplyStatus { id, sender, text } => {
+                let trimmed = text.trim().to_owned();
+                if !trimmed.is_empty() {
+                    self.status_reply.clear();
+                    self.backend.send(Command::ReplyStatus {
+                        id,
+                        sender,
+                        text: trimmed,
+                    });
+                }
+            }
+            Action::ReactStatus { id, sender, emoji } => {
+                if emoji.is_empty() {
+                    self.status_liked.remove(&id);
+                } else {
+                    self.status_liked.insert(id.clone(), emoji.clone());
+                }
+                self.backend
+                    .send(Command::ReactStatus { id, sender, emoji });
+            }
+            Action::SetChatPrivacy { chat, privacy } => {
+                if privacy.hide_typing && self.open_chat.as_deref() == Some(chat.as_str()) {
+                    self.stop_composing(&chat);
+                    self.stop_recording_chatstate();
+                }
+                self.account_mut().settings.set_chat_privacy(&chat, privacy);
+                self.account_mut().mark_settings_dirty();
             }
             Action::NavigateBack => self.navigate_back(ctx),
             Action::NavigateForward => self.navigate_forward(ctx),
@@ -9951,13 +10028,25 @@ impl App {
                     #[cfg(not(any(test, feature = "demo")))]
                     let recorder = Recorder::start(self.waker.clone());
                     self.recording = Some(recorder);
+                    if let Some(chat) = self.open_chat.clone()
+                        && self.account().settings.send_typing
+                        && !self.account().settings.chat_privacy_for(&chat).hide_typing
+                    {
+                        self.recording_chat = Some(chat.clone());
+                        self.backend.send(Command::Recording {
+                            chat,
+                            recording: true,
+                        });
+                    }
                 }
             }
             Action::CancelRecording => {
                 self.recording = None;
+                self.stop_recording_chatstate();
                 self.refocus_composer(ctx);
             }
             Action::SendRecording => {
+                self.stop_recording_chatstate();
                 self.send_recording();
                 self.refocus_composer(ctx);
             }
@@ -12697,11 +12786,13 @@ impl App {
         }
         let sender = row.sender.clone();
         self.played_told.insert(message.clone());
+        let privacy = self.account().settings.chat_privacy_for(&chat);
+        let receipts = self.account().settings.send_read_receipts && !privacy.hide_read_receipts;
         self.backend.send(Command::MarkPlayed {
             chat,
             message,
             sender,
-            receipts: self.account().settings.send_read_receipts,
+            receipts,
         });
     }
 

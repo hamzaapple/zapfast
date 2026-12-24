@@ -174,6 +174,18 @@ pub struct Account {
     /// The video statuses already asked for when the viewer reached them,
     /// so a post drawn every frame asks once.
     pub status_videos_asked: std::collections::HashSet<String>,
+    /// Draft text in the status viewer's reply box.
+    pub status_reply: String,
+    /// Status ids reacted to in this session (status id -> emoji).
+    pub status_liked: HashMap<String, String>,
+    /// Brief confirmation banner in the status viewer after sending a reply.
+    pub status_reply_sent: Option<(String, std::time::Instant)>,
+    /// Per-chat message ids kept locally after remote deletion (AyuGram-style).
+    pub deleted_messages: HashMap<ChatId, HashSet<String>>,
+    /// Per-chat message ids unwrapped from view-once media.
+    pub view_once_messages: HashMap<ChatId, HashSet<String>>,
+    /// Chat we last sent a voice-recording chatstate to, so we pause cleanly.
+    pub recording_chat: Option<ChatId>,
     /// Whether the composer for a new status is open, with its text,
     /// background, and picked picture and caption.
     pub status_composing: bool,
@@ -344,6 +356,12 @@ impl Account {
             status_viewer: None,
             status_index: 0,
             status_videos_asked: std::collections::HashSet::new(),
+            status_reply: String::new(),
+            status_liked: HashMap::new(),
+            status_reply_sent: None,
+            deleted_messages: HashMap::new(),
+            view_once_messages: HashMap::new(),
+            recording_chat: None,
             status_composing: false,
             status_text: String::new(),
             status_background: crate::ui::updates::BACKGROUNDS[0],

@@ -523,6 +523,45 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                                         avatar_response.rect,
                                     );
                                 }
+                                let chat_privacy =
+                                    app.account().settings.chat_privacy_for(&chat.id);
+                                if !chat_privacy.is_default() {
+                                    let badge_center = pos2(
+                                        avatar_response.rect.right() - 4.0,
+                                        avatar_response.rect.top() + 5.0,
+                                    );
+                                    let badge_rect =
+                                        Rect::from_center_size(badge_center, Vec2::splat(16.0));
+                                    ui.painter()
+                                        .circle_filled(badge_center, 8.0, palette.accent);
+                                    theme::paint_icon(
+                                        ui,
+                                        Icon::EyeOff,
+                                        badge_rect,
+                                        10.5,
+                                        Color32::WHITE,
+                                    );
+                                    let mut parts = Vec::new();
+                                    if chat_privacy.hide_read_receipts {
+                                        parts.push("blue ticks");
+                                    }
+                                    if chat_privacy.hide_typing {
+                                        parts.push("typing/recording");
+                                    }
+                                    if chat_privacy.hide_status_views {
+                                        parts.push("status views");
+                                    }
+                                    let tip = format!(
+                                        "Ghost privacy active: hiding {}",
+                                        parts.join(", ")
+                                    );
+                                    ui.interact(
+                                        badge_rect,
+                                        ui.scope_id().with(("ghost-badge", &chat.id)),
+                                        Sense::hover(),
+                                    )
+                                    .on_hover_text(tip);
+                                }
                                 // Room for the name's glass pill to clear the avatar.
                                 ui.add_space(if palette.vibrant() { 14.0 } else { 4.0 });
                                 ui.vertical(|ui| {
@@ -2851,6 +2890,10 @@ struct View<'a> {
     starred: Option<&'a HashSet<String>>,
     /// Ids of this chat's pinned messages, for the menu and the bubble mark.
     pins: Option<&'a HashSet<String>>,
+    /// Ids of locally-kept remotely deleted messages in this chat (AyuGram-style).
+    deleted: Option<&'a HashSet<String>>,
+    /// Ids of unwrapped view-once media messages in this chat.
+    view_once: Option<&'a HashSet<String>>,
     /// Active pins of this chat, for the notices in the transcript.
     pin_notices: &'a [crate::archive::Pinned],
     reaction: Option<&'a str>,
@@ -3335,6 +3378,8 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
             .map(|(_, message)| message.as_str()),
         starred: app.stars.get(&chat.id),
         pins: app.pins.get(&chat.id),
+        deleted: app.deleted_messages.get(&chat.id),
+        view_once: app.view_once_messages.get(&chat.id),
         pin_notices: app
             .chat_pins
             .get(&chat.id)
@@ -6181,6 +6226,43 @@ fn bubble_frame(
         // An album's footer is its last member's, marks included.
         let starred = view.starred.is_some_and(|ids| ids.contains(&last.id));
         let pinned = view.pins.is_some_and(|ids| ids.contains(&last.id));
+        let deleted_remotely = view.deleted.is_some_and(|ids| ids.contains(&last.id))
+            || album.is_some_and(|rows| {
+                rows.iter()
+                    .any(|m| view.deleted.is_some_and(|ids| ids.contains(&m.id)))
+            });
+        let is_view_once = view.view_once.is_some_and(|ids| ids.contains(&last.id))
+            || album.is_some_and(|rows| {
+                rows.iter()
+                    .any(|m| view.view_once.is_some_and(|ids| ids.contains(&m.id)))
+            });
+        if deleted_remotely || is_view_once {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 5.0;
+                if deleted_remotely {
+                    theme::icon(ui, Icon::Ban, 12.0, palette.danger);
+                    theme::text(
+                        ui,
+                        crate::i18n::gettext(view.locale, "Deleted"),
+                        theme::semibold(11.0),
+                        palette.danger,
+                    );
+                }
+                if is_view_once {
+                    if deleted_remotely {
+                        ui.add_space(4.0);
+                    }
+                    theme::icon(ui, Icon::ViewOnce, 12.0, palette.accent);
+                    theme::text(
+                        ui,
+                        crate::i18n::gettext(view.locale, "View once"),
+                        theme::semibold(11.0),
+                        palette.accent,
+                    );
+                }
+            });
+            ui.add_space(2.0);
+        }
         let reserve = footer_width(ui, view.locale, last, starred, pinned);
         let settled = album
             .map(|_| CARD_WIDTH.min(cap))
@@ -6292,6 +6374,19 @@ fn bubble_frame(
                 ui.clip_rect().y_range(),
             ),
         );
+        let bubble_deleted = view.deleted.is_some_and(|ids| ids.contains(&message.id))
+            || album.is_some_and(|rows| {
+                rows.iter()
+                    .any(|m| view.deleted.is_some_and(|ids| ids.contains(&m.id)))
+            });
+        if bubble_deleted {
+            ui.painter().rect_stroke(
+                inner.response.rect,
+                CornerRadius::same(10),
+                egui::Stroke::new(1.25, palette.danger.gamma_multiply(0.65)),
+                egui::StrokeKind::Inside,
+            );
+        }
     }
     ui.ctx()
         .data_mut(|data| data.insert_temp(rect_id, inner.response.rect));
@@ -8013,6 +8108,8 @@ pub(crate) fn list_menu(
         motion_playing: None,
         starred: marks.starred.then_some(&stars),
         pins: app.pins.get(&message.chat),
+        deleted: app.deleted_messages.get(&message.chat),
+        view_once: app.view_once_messages.get(&message.chat),
         pin_notices: &[],
     };
     context_menu(ui, &view, message, MenuOrigin::List, actions);
@@ -14815,6 +14912,8 @@ END:VCARD"
             motion_playing: None,
             starred: None,
             pins: None,
+            deleted: None,
+            view_once: None,
             pin_notices: &[],
         };
         check(&view);

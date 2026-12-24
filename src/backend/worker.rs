@@ -1365,6 +1365,7 @@ pub async fn run(
             && archive
                 .set_meta(wasa_recovery::WASA_ROOTS_RECOVERED, "complete")
                 .is_ok());
+    let local_settings = crate::settings::AccountSettings::load(&dirs.settings_file());
     let mut worker = Worker {
         cache_drops_after_commit: Default::default(),
         locale,
@@ -1494,6 +1495,8 @@ pub async fn run(
         early: Default::default(),
         link_watch: Default::default(),
         forward_queue: None,
+        keep_revoked: local_settings.keep_revoked_messages,
+        open_view_once: local_settings.open_view_once,
     };
     worker.load_state();
     worker.backfill();
@@ -1935,6 +1938,10 @@ struct Worker {
     /// dialog titles and failure texts. The interface's, sent at start and
     /// whenever the setting changes.
     locale: crate::i18n::Locale,
+    /// Keep locally archived messages when a remote revoke arrives.
+    keep_revoked: bool,
+    /// Unwrap incoming view-once media locally whenever the media payload arrives.
+    open_view_once: bool,
     /// Private content may reach the UI.
     privacy_ready: bool,
     /// Phone lock state is known to be mirrored in the archive.
@@ -3579,9 +3586,13 @@ impl Worker {
     }
 
     /// Turns archived view-once media, filed as attachments that could never
-    /// download, into the view-once placeholder. Only rows without a local
-    /// file change, and only their content: an edit flag stays as it was.
+    /// download, into the view-once placeholder. When `open_view_once` is enabled,
+    /// restores any view-once placeholders that hold a raw protobuf instead.
     fn backfill_view_once(&mut self) {
+        if self.open_view_once {
+            self.restore_view_once_media();
+            return;
+        }
         const KEY: &str = "view_once_media";
         if self.archive.meta(KEY).ok().flatten().as_deref() == Some("1") {
             return;
@@ -3623,6 +3634,54 @@ impl Worker {
         if updated > 0 {
             log::info!("marked {updated} archived messages as view once");
             self.emit_chats();
+        }
+    }
+
+    /// Restores view-once placeholders whose stored raw protobuf carries downloadable media.
+    fn restore_view_once_media(&mut self) {
+        let rows = match self.archive.view_once_placeholders_with_raw() {
+            Ok(rows) => rows,
+            Err(error) => {
+                log::warn!("could not read archived view-once placeholders: {error}");
+                return;
+            }
+        };
+        let mut restored_chats = HashSet::new();
+        for (chat, id, raw) in rows {
+            let Ok(message) = wa::Message::decode_from_slice(&raw) else {
+                continue;
+            };
+            let Some((content, true)) = classify_for(&message, true) else {
+                continue;
+            };
+            let Ok(Some(existing)) = self.archive.message(&chat, &id) else {
+                continue;
+            };
+            if self
+                .archive
+                .set_content(&chat, &id, &content, existing.edited)
+                .is_ok()
+            {
+                let _ = self.archive.mark_view_once(&chat, &id);
+                restored_chats.insert(chat);
+            }
+        }
+        if !restored_chats.is_empty() {
+            for chat in &restored_chats {
+                self.emit_message_flags(chat);
+            }
+            self.emit_chats();
+        }
+    }
+
+    /// Emits local per-chat deleted/view-once message flags to the UI.
+    fn emit_message_flags(&self, chat: &str) {
+        if let Ok((deleted, view_once)) = self.archive.message_flags(chat) {
+            self.emit(Event::MessageFlags {
+                chat: chat.to_owned(),
+                deleted,
+                view_once,
+            });
         }
     }
 
@@ -6172,7 +6231,13 @@ impl Worker {
                     // A late answer to an edit sent from here must not
                     // replace what the phone did since.
                     self.edits.remove(&(chat.clone(), target.clone()));
-                    if self.revoke_here(&chat, &target) {
+                    if self.keep_revoked {
+                        if matches!(self.archive.mark_deleted_remotely(&chat, &target), Ok(true)) {
+                            self.emit_message_flags(&chat);
+                            self.emit_message(&chat, &target);
+                            self.emit_chat(&chat);
+                        }
+                    } else if self.revoke_here(&chat, &target) {
                         self.emit_message(&chat, &target);
                         self.emit_chat(&chat);
                         self.media_changed(&chat, old.as_ref().map(|old| &old.content), None);
@@ -6256,7 +6321,7 @@ impl Worker {
             self.file_motion_clip(&chat, &parent, &sender, &clip);
             return;
         }
-        let Some(mut content) = classify(message) else {
+        let Some((mut content, is_view_once)) = classify_for(message, self.open_view_once) else {
             return;
         };
         if let Content::PhoneOnly { live_location, .. } = &mut content
@@ -6321,6 +6386,10 @@ impl Worker {
             push_name.as_deref(),
             poll_baseline,
         );
+        if is_view_once {
+            let _ = self.archive.mark_view_once(&chat, &id);
+            self.emit_message_flags(&chat);
+        }
         if sent_elsewhere {
             self.settle_early_receipts(&chat, &id);
         }
@@ -7639,6 +7708,21 @@ impl Worker {
                 let mut poll_history_received = false;
                 let raw =
                     ensure_message_secret(message.raw, secrets.get(&row.id).map(Vec::as_slice));
+                let mut history_view_once = false;
+                if self.open_view_once
+                    && matches!(
+                        row.content,
+                        Content::PhoneOnly {
+                            view_once: true,
+                            ..
+                        }
+                    )
+                    && let Ok(decoded) = wa::Message::decode_from_slice(&raw)
+                    && let Some((unwrapped, true)) = classify_for(&decoded, true)
+                {
+                    row.content = unwrapped;
+                    history_view_once = true;
+                }
                 if matches!(row.content, Content::Poll { .. }) {
                     if let Ok(raw) = wa::Message::decode_from_slice(&raw) {
                         self.remember_poll(
@@ -7705,6 +7789,9 @@ impl Worker {
                         repeated += 1;
                     } else {
                         added += 1;
+                    }
+                    if history_view_once {
+                        let _ = self.archive.mark_view_once(&id, &row.id);
                     }
                     if before.as_ref() != Some(&row.content)
                         && (before.as_ref().is_some_and(Content::listable)
@@ -7783,17 +7870,27 @@ impl Worker {
                     &update.update,
                 );
             }
+            let mut kept_revoked = false;
             for revoked in chat.revoked {
-                if self
-                    .archive
-                    .message(&id, &revoked)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|old| old.content.listable())
-                {
-                    media_changed_in.insert(id.clone());
+                if self.keep_revoked {
+                    if matches!(self.archive.mark_deleted_remotely(&id, &revoked), Ok(true)) {
+                        kept_revoked = true;
+                    }
+                } else {
+                    if self
+                        .archive
+                        .message(&id, &revoked)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|old| old.content.listable())
+                    {
+                        media_changed_in.insert(id.clone());
+                    }
+                    self.revoke_here(&id, &revoked);
                 }
-                self.revoke_here(&id, &revoked);
+            }
+            if kept_revoked {
+                self.emit_message_flags(&id);
             }
             for clip in chat.clips {
                 let sender = if clip.from_me {
@@ -8408,6 +8505,8 @@ impl Worker {
                 sender,
                 receipts,
             } => self.mark_status_viewed(id, sender, receipts),
+            Command::ReplyStatus { id, sender, text } => self.reply_status(id, sender, text),
+            Command::ReactStatus { id, sender, emoji } => self.react_status(id, sender, emoji),
             Command::FetchStatusMedia { id } => self.fetch_status_media(id),
             Command::StatusPosted {
                 session,
@@ -8533,7 +8632,36 @@ impl Worker {
                     }
                 });
             }
+            Command::Recording { chat, recording } => {
+                let (Some(client), Some(jid)) = (self.client.clone(), Self::jid_of(&chat)) else {
+                    return;
+                };
+                tokio::spawn(async move {
+                    let result = if recording {
+                        client.chatstate().send_recording(&jid).await
+                    } else {
+                        client.chatstate().send_paused(&jid).await
+                    };
+                    if let Err(error) = result {
+                        log::debug!("recording chat state not sent: {error}");
+                    }
+                });
+            }
             Command::MarkRead { chat, receipts } => self.mark_read(chat, receipts),
+            Command::MarkReadLocal(chat) => {
+                let _ = self.archive.mark_read(&chat);
+                self.emit_chat(&chat);
+            }
+            Command::SetLocalPrivacy {
+                keep_revoked,
+                open_view_once,
+            } => {
+                self.keep_revoked = keep_revoked;
+                self.open_view_once = open_view_once;
+                if open_view_once {
+                    self.restore_view_once_media();
+                }
+            }
             Command::MarkUnread(chat) => match self.archive.mark_unread(&chat) {
                 Ok(marked) => {
                     self.emit_chat(&chat);
@@ -12778,6 +12906,7 @@ impl Worker {
                     older: before.is_some(),
                     complete,
                 });
+                self.emit_message_flags(chat);
             }
             Err(error) => self.emit(Event::Error(
                 crate::i18n::gettext(self.locale, "Could not read the chat: {error}")
@@ -15064,19 +15193,29 @@ impl BaseMessage for wa::Message {
 }
 
 fn classify(message: &wa::Message) -> Option<Content> {
+    classify_for(message, false).map(|(content, _)| content)
+}
+
+fn classify_for(message: &wa::Message, open_view_once: bool) -> Option<(Content, bool)> {
     let content = classify_base(message.base_message())?;
     // Interactive messages travel in the same wrapper, so only media turns
-    // into a placeholder.
+    // into a placeholder unless local view-once opening is enabled.
     if message.is_view_once()
         && let Some(kind) = crate::model::OnceMedia::of(&content)
     {
-        return Some(Content::PhoneOnly {
-            view_once: true,
-            live_location: false,
-            once: Some(kind),
-        });
+        if open_view_once {
+            return Some((content, true));
+        }
+        return Some((
+            Content::PhoneOnly {
+                view_once: true,
+                live_location: false,
+                once: Some(kind),
+            },
+            false,
+        ));
     }
-    Some(content)
+    Some((content, false))
 }
 
 /// [`classify`] for a message with its wrappers already removed.
@@ -23714,6 +23853,8 @@ mod receipt_tests {
             early: Default::default(),
             link_watch: Default::default(),
             forward_queue: None,
+            keep_revoked: false,
+            open_view_once: false,
         };
         worker.archive.set_meta("me_pn", ME).unwrap();
         (worker, events_rx, inbox, wa_events)

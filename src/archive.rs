@@ -266,6 +266,17 @@ CREATE TABLE IF NOT EXISTS community_subgroups (
     is_hidden_group INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (community_id, subgroup_id)
 );
+-- Local per-message flags: remotely deleted (kept locally) and unwrapped view-once.
+CREATE TABLE IF NOT EXISTS message_flags (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    deleted_remotely INTEGER NOT NULL DEFAULT 0,
+    view_once INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (chat, id)
+);
+CREATE TRIGGER IF NOT EXISTS delete_message_flags AFTER DELETE ON messages BEGIN
+    DELETE FROM message_flags WHERE chat = OLD.chat AND id = OLD.id;
+END;
 ";
 
 const CHAT_COLUMNS: &str =
@@ -2445,6 +2456,79 @@ impl Archive {
         )?;
         let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
         rows.collect()
+    }
+
+    /// View-once placeholder messages that still hold their raw protobuf.
+    pub fn view_once_placeholders_with_raw(&self) -> Result<Vec<(String, String, Vec<u8>)>> {
+        let mut statement = self.connection.prepare(
+            "SELECT chat, id, raw FROM messages WHERE raw IS NOT NULL AND json_valid(content)
+             AND json_extract(content, '$.kind') = 'phoneonly'
+             AND json_extract(content, '$.view_once') = 1",
+        )?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        rows.collect()
+    }
+
+    /// Marks an archived message as deleted remotely without removing its content or media.
+    pub fn mark_deleted_remotely(&self, chat: &str, id: &str) -> Result<bool> {
+        let exists: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM messages WHERE chat = ?1 AND id = ?2)",
+            params![chat, id],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Ok(false);
+        }
+        self.connection.execute(
+            "INSERT INTO message_flags (chat, id, deleted_remotely, view_once)
+             VALUES (?1, ?2, 1, 0)
+             ON CONFLICT(chat, id) DO UPDATE SET deleted_remotely = 1",
+            params![chat, id],
+        )?;
+        Ok(true)
+    }
+
+    /// Marks an archived message as unwrapped from a view-once wrapper.
+    pub fn mark_view_once(&self, chat: &str, id: &str) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO message_flags (chat, id, deleted_remotely, view_once)
+             VALUES (?1, ?2, 0, 1)
+             ON CONFLICT(chat, id) DO UPDATE SET view_once = 1",
+            params![chat, id],
+        )?;
+        Ok(())
+    }
+
+    /// Returns `(deleted_remotely_ids, view_once_ids)` for one chat.
+    pub fn message_flags(
+        &self,
+        chat: &str,
+    ) -> Result<(
+        std::collections::HashSet<String>,
+        std::collections::HashSet<String>,
+    )> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT id, deleted_remotely, view_once FROM message_flags WHERE chat = ?1")?;
+        let mut deleted = std::collections::HashSet::new();
+        let mut view_once = std::collections::HashSet::new();
+        let rows = statement.query_map(params![chat], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)? != 0,
+                row.get::<_, i64>(2)? != 0,
+            ))
+        })?;
+        for row in rows {
+            let (id, is_deleted, is_vo) = row?;
+            if is_deleted {
+                deleted.insert(id.clone());
+            }
+            if is_vo {
+                view_once.insert(id);
+            }
+        }
+        Ok((deleted, view_once))
     }
 
     /// Messages filed as unsupported without a named kind, with their raw protobuf.
