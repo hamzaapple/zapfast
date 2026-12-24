@@ -59,11 +59,14 @@ impl From<&str> for AccountId {
     }
 }
 
-/// A composer quote, optionally from a different chat (a private group reply).
+/// A composer quote, optionally from a different chat (a private group reply)
+/// or narrowed to a selected substring of the original message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplyTarget {
     pub id: String,
     pub chat: Option<ChatId>,
+    /// Optional selected excerpt (Telegram-style partial quote).
+    pub quote: Option<String>,
 }
 
 impl ReplyTarget {
@@ -76,7 +79,11 @@ impl ReplyTarget {
 impl From<String> for ReplyTarget {
     /// Wraps a same-chat message id without inventing a cross-chat source.
     fn from(id: String) -> Self {
-        Self { id, chat: None }
+        Self {
+            id,
+            chat: None,
+            quote: None,
+        }
     }
 }
 
@@ -3900,6 +3907,11 @@ pub enum Action {
     DismissToast(usize),
     /// Starts a reply to a message in the open chat.
     Reply(String),
+    /// Starts a reply quoting only a selected excerpt of a message in the open chat.
+    ReplyQuote {
+        id: String,
+        quote: String,
+    },
     /// Opens the group sender's direct chat with this message quoted.
     ReplyPrivately {
         chat: ChatId,

@@ -313,6 +313,9 @@ pub enum Command {
         chat: ChatId,
         before: Option<PageKey>,
     },
+    /// Loads the latest archived page for a stealth Alt-peek preview without
+    /// opening the chat, sending read receipts, or subscribing presence.
+    PeekChat(ChatId),
     /// Asks for one chat's active pins, for the line under its header.
     LoadPins(ChatId),
     /// Requests messages before the archive's earliest message. `explicit`

@@ -2678,7 +2678,21 @@ fn reply_strip(app: &mut App, ui: &mut egui::Ui, quoted: &Message) {
     } else {
         app.display_name_or(&quoted.sender, quoted.sender_name.as_deref())
     };
-    let summary = markup::plain(&quoted.summary_in(app.locale), &app.mention_list(quoted));
+    let partial_quote = app
+        .reply_to
+        .as_ref()
+        .and_then(|target| target.quote.as_deref())
+        .map(str::trim)
+        .filter(|excerpt| !excerpt.is_empty());
+    let heading = if partial_quote.is_some() {
+        format!("Quoting {who}")
+    } else {
+        crate::i18n::gettext(app.locale, "Replying to {who}").replace("{who}", &who)
+    };
+    let summary = match partial_quote {
+        Some(excerpt) => excerpt.to_owned(),
+        None => markup::plain(&quoted.summary_in(app.locale), &app.mention_list(quoted)),
+    };
     let strip = widgets::raised(ui, &palette, strip_frame(&palette), |ui| {
         ui.set_width(ui.available_width().max(0.0));
         ui.horizontal(|ui| {
@@ -2687,12 +2701,7 @@ fn reply_strip(app: &mut App, ui: &mut egui::Ui, quoted: &Message) {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.set_max_width((ui.available_width() - 40.0).max(0.0));
-                widgets::rich_text(
-                    ui,
-                    &crate::i18n::gettext(app.locale, "Replying to {who}").replace("{who}", &who),
-                    theme::semibold(12.5),
-                    palette.accent,
-                );
+                widgets::rich_text(ui, &heading, theme::semibold(12.5), palette.accent);
                 widgets::rich_text(ui, &summary, theme::regular(12.5), palette.secondary);
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -3416,9 +3425,10 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         .ctx()
         .plugin_opt::<egui::text_selection::LabelSelectionState>()
         .is_some_and(|plugin| plugin.lock().has_selection());
-    let (pressed, extending, drag_frame, origin) = ui.input(|input| {
+    let (pressed, secondary_active, extending, drag_frame, origin) = ui.input(|input| {
         (
             input.pointer.primary_pressed(),
+            input.pointer.secondary_pressed() || input.pointer.secondary_down(),
             input.modifiers.shift,
             (input.pointer.primary_down() || input.pointer.primary_released()),
             input.pointer.press_origin(),
@@ -3429,6 +3439,11 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         .data(|data| data.get_temp::<TextSelectionRows>(text_selection_id));
     if !has_text_selection || (pressed && !extending) {
         text_selection = None;
+    }
+    if !has_text_selection && !secondary_active && !drag_frame {
+        *app.settled_selection
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = None;
     }
     if pressed
         && let Some(origin) =
@@ -3464,6 +3479,12 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
     if selected_rows.is_none() {
         text_selection = None;
     }
+    *app.quote_selection_anchor
+        .lock()
+        .unwrap_or_else(|p| p.into_inner()) = text_selection
+        .as_ref()
+        .filter(|span| span.anchor == span.extent)
+        .map(|span| span.anchor.clone());
     // Jumps and first unread-divider placement need exact absolute positions.
     // Normal reading and text selection retain virtualization.
     let layout_width = ui.available_width();
@@ -5208,7 +5229,14 @@ fn reaction_affordance(
             .on_hover_text(crate::i18n::gettext(view.locale, "Reply"))
             .clicked()
         {
-            actions.push(Action::Reply(message.id.clone()));
+            if let Some(quote) = settled_quote_for(ui.ctx(), &message.id) {
+                actions.push(Action::ReplyQuote {
+                    id: message.id.clone(),
+                    quote,
+                });
+            } else {
+                actions.push(Action::Reply(message.id.clone()));
+            }
         }
     }
     if forward_fits {
@@ -5676,6 +5704,7 @@ fn message_copy_row(
         format!("(replying to {name}: \"{short}{cut}\")")
     });
     crate::transcript::Row {
+        message_id: message.id.clone(),
         header: format!("[{}] {}: ", crate::util::copy_stamp(message.timestamp), who),
         body,
         placements,
@@ -6458,16 +6487,24 @@ fn bubble_frame(
             data.remove::<String>(right_clicked_link_id());
             url
         });
+        let quote = settled_quote_for(ui.ctx(), &menu_target.id);
         ui.ctx().data_mut(|data| {
             if let Some(url) = link {
                 data.insert_temp(context_link_id(popup_id), url);
             } else {
                 data.remove::<String>(context_link_id(popup_id));
             }
+            if let Some(excerpt) = quote {
+                data.insert_temp(context_quote_id(popup_id), excerpt);
+            } else {
+                data.remove::<String>(context_quote_id(popup_id));
+            }
         });
     } else if force_menu || keyboard_clicked {
-        ui.ctx()
-            .data_mut(|data| data.remove::<String>(context_link_id(popup_id)));
+        ui.ctx().data_mut(|data| {
+            data.remove::<String>(context_link_id(popup_id));
+            data.remove::<String>(context_quote_id(popup_id));
+        });
     }
     let width = if keys_menu {
         let labels: Vec<String> = inner_entries(view, menu_target)
@@ -6571,8 +6608,10 @@ fn bubble_frame(
         }
     }
     if !open_now {
-        ui.ctx()
-            .data_mut(|data| data.remove::<String>(context_link_id(popup_id)));
+        ui.ctx().data_mut(|data| {
+            data.remove::<String>(context_link_id(popup_id));
+            data.remove::<String>(context_quote_id(popup_id));
+        });
     }
     if at_message || was_open {
         ui.ctx().data_mut(|data| {
@@ -7874,6 +7913,7 @@ pub(crate) fn menu_width(
 fn message_menu_labels(locale: crate::i18n::Locale) -> Vec<String> {
     use crate::i18n::gettext;
     [
+        gettext(locale, "Quote selection"),
         gettext(locale, "Reply"),
         gettext(locale, "Reply privately"),
         gettext(locale, "Star"),
@@ -8203,6 +8243,29 @@ fn context_menu(
         first.get_or_insert(response.id);
         response.clicked()
     };
+    let context_quote = ui
+        .ctx()
+        .data(|data| data.get_temp::<String>(context_quote_id(ui.layer_id().id)));
+    if can_reply(&message.content)
+        && let Some(quote) = context_quote
+        && item(
+            ui,
+            Icon::Reply,
+            &crate::i18n::gettext(view.locale, "Quote selection"),
+        )
+    {
+        if matches!(origin, MenuOrigin::List) {
+            actions.push(Action::OpenMessage {
+                chat: chat.clone(),
+                message: message.id.clone(),
+            });
+        }
+        actions.push(Action::ReplyQuote {
+            id: message.id.clone(),
+            quote,
+        });
+        ui.close();
+    }
     if can_reply(&message.content)
         && item(ui, Icon::Reply, &crate::i18n::gettext(view.locale, "Reply"))
     {
@@ -8652,6 +8715,23 @@ fn keys_menu_id(popup: egui::Id) -> egui::Id {
 /// Where a message menu's popup records the link that was right-clicked.
 fn context_link_id(popup: egui::Id) -> egui::Id {
     popup.with("context-link")
+}
+
+/// Where a message menu's popup records a settled partial-quote selection.
+fn context_quote_id(popup: egui::Id) -> egui::Id {
+    popup.with("context-quote")
+}
+
+/// Returns the settled partial text selection if it belongs to `message_id`.
+fn settled_quote_for(ctx: &egui::Context, message_id: &str) -> Option<String> {
+    let settled = ctx.data(|data| {
+        data.get_temp::<std::sync::Arc<std::sync::Mutex<Option<(String, String)>>>>(
+            egui::Id::unique("settled-selection"),
+        )
+    })?;
+    let guard = settled.lock().unwrap_or_else(|p| p.into_inner());
+    let (id, excerpt) = guard.as_ref()?;
+    (id == message_id && !excerpt.trim().is_empty()).then(|| excerpt.clone())
 }
 
 /// Where the bubble currently being drawn records a right-clicked link.

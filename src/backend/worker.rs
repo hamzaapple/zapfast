@@ -8580,6 +8580,7 @@ impl Worker {
                 }
             }
             Command::LoadChat { chat, before } => self.load_chat(chat, before),
+            Command::PeekChat(chat) => self.send_page(&chat, None),
             Command::SetChatExportAllowed(allowed) => {
                 self.chat_export.allowed = allowed;
                 if !allowed {
@@ -11034,21 +11035,38 @@ impl Worker {
         {
             return Err(unavailable);
         }
+        let partial_quote = target
+            .quote
+            .as_deref()
+            .map(str::trim)
+            .filter(|excerpt| !excerpt.is_empty());
+        let quoted_body = match partial_quote {
+            Some(excerpt) => wa::Message::text(excerpt),
+            None => original,
+        };
         let mut context = whatsapp_rust::wacore::proto_helpers::build_quote_context_with_info(
             row.id.clone(),
             &sender,
             &source_jid,
             &jid,
-            &original,
+            &quoted_body,
         );
         // The quoted copy can still carry the everyone bit. Clear it so a
         // reply does not notify the group again. The quote row keeps the
         // mention for display from the archived message.
         silence_everyone(&mut context);
         let shown = Quoted {
-            labelled: Some(row.content.labelled()),
+            labelled: Some(if partial_quote.is_some() {
+                false
+            } else {
+                row.content.labelled()
+            }),
             chat: (source != chat).then(|| source.to_owned()),
-            mentions: row.mentions.clone(),
+            mentions: if partial_quote.is_some() {
+                Vec::new()
+            } else {
+                row.mentions.clone()
+            },
             id: row.id,
             sender_name: if row.from_me {
                 Some("You".to_owned())
@@ -11058,7 +11076,10 @@ impl Worker {
                     .or_else(|| self.name_for(&row.sender))
             },
             sender: row.sender,
-            summary: row.content.summary(),
+            summary: match partial_quote {
+                Some(excerpt) => excerpt.to_owned(),
+                None => row.content.summary(),
+            },
         };
         Ok(Some((context, shown)))
     }
@@ -11120,12 +11141,28 @@ impl Worker {
             self.refuse(chat, quoting, Unsent::Text(text), Refusal::Offline);
             return;
         };
+        let outgoing_text = match quoting
+            .as_ref()
+            .and_then(|target| target.quote.as_deref())
+            .map(str::trim)
+            .filter(|excerpt| !excerpt.is_empty())
+        {
+            Some(excerpt) if !text.trim_start().starts_with("> ") => {
+                let quoted_lines = excerpt
+                    .lines()
+                    .map(|line| format!("> {line}"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                format!("{quoted_lines}\n{text}")
+            }
+            _ => text.clone(),
+        };
         let mut mentions = mentions;
-        if self.wants_mention_all(&chat, &text) {
+        if self.wants_mention_all(&chat, &outgoing_text) {
             crate::mentions::push_everyone_id(&mut mentions);
         }
         let (mut message, content, thumbnail) =
-            self.compose_text(text, context, &mentions, preview);
+            self.compose_text(outgoing_text, context, &mentions, preview);
         let expiration = self.apply_ephemeral(&chat, &mut message);
         let mentions = self.mentions_of(&mentions);
         let id = client.generate_message_id().into_string();
@@ -28022,6 +28059,7 @@ mod receipt_tests {
         let target = crate::model::ReplyTarget {
             id: "original".into(),
             chat: Some(group.into()),
+            quote: None,
         };
         let (context, shown) = worker.quote_target(PEER, Some(&target)).unwrap().unwrap();
         assert_eq!(context.remote_jid.as_deref(), Some(group));
@@ -28067,6 +28105,44 @@ mod receipt_tests {
         );
     }
 
+    #[test]
+    fn partial_quote_keeps_stanza_id_and_narrows_quoted_message() {
+        let (worker, _events, _commands, _wa) = worker();
+        let mut original = own_message("orig-arabic", 100);
+        original.chat = PEER.into();
+        original.sender = PEER.into();
+        original.from_me = false;
+        original.content = Content::Text {
+            text: "مرحبا بكم في اختبار الاقتباس الجزئي للرسائل العربية".into(),
+            preview: None,
+        };
+        worker
+            .archive
+            .insert_message(
+                &original,
+                Some(
+                    &wa::Message::text("مرحبا بكم في اختبار الاقتباس الجزئي للرسائل العربية")
+                        .encode_to_vec(),
+                ),
+            )
+            .unwrap();
+        let target = crate::model::ReplyTarget {
+            id: "orig-arabic".into(),
+            chat: None,
+            quote: Some("  اختبار الاقتباس الجزئي  ".into()),
+        };
+        let (context, shown) = worker.quote_target(PEER, Some(&target)).unwrap().unwrap();
+        assert_eq!(context.stanza_id.as_deref(), Some("orig-arabic"));
+        assert_eq!(context.participant.as_deref(), Some(PEER));
+        assert_eq!(
+            context.quoted_message.as_option().unwrap().text_content(),
+            Some("اختبار الاقتباس الجزئي")
+        );
+        assert_eq!(shown.id, "orig-arabic");
+        assert_eq!(shown.summary, "اختبار الاقتباس الجزئي");
+        assert_eq!(shown.labelled, Some(false));
+    }
+
     /// Checks that each send command returns the original group source with its refused private reply.
     #[tokio::test]
     async fn every_send_path_preserves_the_private_reply_source_when_refused() {
@@ -28091,6 +28167,7 @@ mod receipt_tests {
             let target = crate::model::ReplyTarget {
                 id: id.into(),
                 chat: Some(group.into()),
+                quote: None,
             };
             for (command, unsent) in reply_sends(Some(target.clone())) {
                 worker.handle_command(command).await;

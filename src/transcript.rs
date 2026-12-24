@@ -4,10 +4,15 @@
 //! Each frame registers its message bodies and headers. The output hook adds
 //! those headers when a selection spans multiple messages.
 
-/// Rewrites copied message text in `output_hook`, after egui's selection hook.
+/// Rewrites copied message text in `output_hook`, after egui's selection hook,
+/// and tracks single-message text selections for Telegram-style partial quotes.
 pub struct CopyAnnotator {
     /// Message bodies drawn during the frame, in order.
     pub rows: std::sync::Arc<std::sync::Mutex<Vec<Row>>>,
+    /// Single-message selection anchor message id (when selection stays within one message).
+    pub anchor: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    /// Last settled single-message selection as `(message_id, restored_excerpt)`.
+    pub settled: std::sync::Arc<std::sync::Mutex<Option<(String, String)>>>,
 }
 
 impl egui::plugin::Plugin for CopyAnnotator {
@@ -20,19 +25,62 @@ impl egui::plugin::Plugin for CopyAnnotator {
         if rows.is_empty() {
             return;
         }
+        let anchor = self
+            .anchor
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
         for command in &mut output.platform_output.commands {
-            if let egui::OutputCommand::CopyText(text) = command
-                && let Some(refined) = refine(text, &rows)
-            {
-                *text = refined;
+            match command {
+                egui::OutputCommand::CopyText(text) => {
+                    if let Some(refined) = refine(text, &rows) {
+                        *text = refined;
+                    }
+                }
+                egui::OutputCommand::TextSelectionSettled(text) => {
+                    let excerpt = settled_single_quote(text, &rows, anchor.as_deref());
+                    *self.settled.lock().unwrap_or_else(|p| p.into_inner()) = excerpt;
+                }
+                _ => {}
             }
         }
     }
 }
 
+/// Resolves a settled single-message selection into `(message_id, restored_excerpt)`.
+/// Returns `None` for empty selections or selections spanning multiple messages.
+pub fn settled_single_quote(
+    selected: &str,
+    rows: &[Row],
+    anchor: Option<&str>,
+) -> Option<(String, String)> {
+    if selected.trim().is_empty() || annotate(selected, rows).is_some() {
+        return None;
+    }
+    let find_in = |row: &Row| -> Option<(String, String)> {
+        if row.message_id.is_empty() {
+            return None;
+        }
+        let start = row.body.find(selected)?;
+        let restored = row.restored(start, selected);
+        let trimmed = restored.trim();
+        (!trimmed.is_empty()).then(|| (row.message_id.clone(), trimmed.to_owned()))
+    };
+    if let Some(anchor_id) = anchor
+        && let Some(found) = rows
+            .iter()
+            .filter(|row| row.message_id == anchor_id)
+            .find_map(find_in)
+    {
+        return Some(found);
+    }
+    rows.iter().find_map(find_in)
+}
+
 /// One drawn message body with its copy header and emoji placeholders.
 #[derive(Clone, Debug, Default)]
 pub struct Row {
+    pub message_id: String,
     pub header: String,
     pub body: String,
     pub placements: Vec<String>,
@@ -243,11 +291,42 @@ mod tests {
     fn emoji_come_back_out_of_their_placeholders() {
         let placeholder = crate::emoji::PLACEHOLDER;
         let rows = vec![Row {
+            message_id: "m1".to_owned(),
             header: "[9:00, 1/2/2026] Ada: ".to_owned(),
             body: format!("well {placeholder} done {placeholder}"),
             placements: vec!["🎂".to_owned(), "🎈".to_owned()],
             ..Default::default()
         }];
+        assert_eq!(
+            settled_single_quote(&format!("well {placeholder} done"), &rows, Some("m1")),
+            Some(("m1".to_owned(), "well 🎂 done".to_owned()))
+        );
+        let arabic_rows = vec![
+            Row {
+                message_id: "a1".to_owned(),
+                header: "[7:44] User: ".to_owned(),
+                body: "مرحبا بكم في اختبار الاقتباس الجزئي للرسائل العربية".to_owned(),
+                ..Default::default()
+            },
+            Row {
+                message_id: "a2".to_owned(),
+                header: "[7:45] User: ".to_owned(),
+                body: "اختبار الاقتباس الجزئي".to_owned(),
+                ..Default::default()
+            },
+        ];
+        assert_eq!(
+            settled_single_quote("اختبار الاقتباس الجزئي", &arabic_rows, Some("a1")),
+            Some(("a1".to_owned(), "اختبار الاقتباس الجزئي".to_owned()))
+        );
+        assert_eq!(
+            settled_single_quote("اختبار الاقتباس الجزئي", &arabic_rows, Some("a2")),
+            Some(("a2".to_owned(), "اختبار الاقتباس الجزئي".to_owned()))
+        );
+        assert_eq!(
+            settled_single_quote("العربية\nاختبار", &arabic_rows, Some("a1")),
+            None
+        );
         // Single-message copy: restore emoji without a header.
         assert_eq!(
             refine(&format!("{placeholder} done {placeholder}"), &rows).as_deref(),

@@ -765,6 +765,14 @@ pub struct App {
     pub viewer_media_state: HashMap<String, MediaState>,
     /// Message bodies registered for transcript copy formatting.
     pub copy_rows: std::sync::Arc<std::sync::Mutex<Vec<crate::transcript::Row>>>,
+    /// Anchor message id for the active text selection when inside one message.
+    pub quote_selection_anchor: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    /// Last settled single-message text selection `(message_id, excerpt)` for partial quoting.
+    pub settled_selection: std::sync::Arc<std::sync::Mutex<Option<(String, String)>>>,
+    /// Telegram-style Alt-peek chat preview: `(chat_id, anchor_rect, pinned)`.
+    pub peek_chat: Option<(ChatId, egui::Rect, bool)>,
+    /// Chat id whose local archive page was already requested for Alt-peek.
+    pub peek_requested: Option<ChatId>,
     /// Previous message-list rect used by the selection hook.
     pub selection_view: std::sync::Arc<std::sync::Mutex<Option<egui::Rect>>>,
     pub gif_query: String,
@@ -1855,6 +1863,10 @@ impl App {
             viewer_media_chat: None,
             viewer_media_state: HashMap::new(),
             copy_rows: Default::default(),
+            quote_selection_anchor: Default::default(),
+            settled_selection: Default::default(),
+            peek_chat: None,
+            peek_requested: None,
             selection_view: Default::default(),
             gif_query: String::new(),
             gif_results: Vec::new(),
@@ -3001,11 +3013,17 @@ impl App {
         // Register transcript copy formatting once per egui context.
         ctx.add_plugin(crate::transcript::CopyAnnotator {
             rows: std::sync::Arc::clone(&self.copy_rows),
+            anchor: std::sync::Arc::clone(&self.quote_selection_anchor),
+            settled: std::sync::Arc::clone(&self.settled_selection),
         });
         ctx.data_mut(|data| {
             data.insert_temp(
                 egui::Id::unique("copy-rows"),
                 std::sync::Arc::clone(&self.copy_rows),
+            );
+            data.insert_temp(
+                egui::Id::unique("settled-selection"),
+                std::sync::Arc::clone(&self.settled_selection),
             );
         });
         // Stops the input method's empty preedits echoing every frame while
@@ -9335,6 +9353,31 @@ impl App {
                     self.reply_when_loaded = None;
                 }
             }
+            Action::ReplyQuote { id, quote } => {
+                let quote = quote.trim().to_owned();
+                if self.editing.take().is_some() {
+                    self.composer.clear();
+                    self.composer_mentions.clear();
+                    self.emoji_start = None;
+                    self.mention_start = None;
+                    self.set_composer_cursor(ctx, 0);
+                }
+                self.reply_to = Some(crate::model::ReplyTarget {
+                    id: id.clone(),
+                    chat: None,
+                    quote: (!quote.is_empty()).then_some(quote),
+                });
+                self.focus_composer = true;
+                self.reply_when_loaded = None;
+                *self
+                    .settled_selection
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner()) = None;
+                if let Some(plugin) = ctx.plugin_opt::<egui::text_selection::LabelSelectionState>()
+                {
+                    plugin.lock().clear_selection();
+                }
+            }
             Action::ReplyPrivately { chat, message } => {
                 if self.open_chat.as_deref() != Some(chat.as_str())
                     || self
@@ -9372,6 +9415,7 @@ impl App {
                     self.reply_to = Some(crate::model::ReplyTarget {
                         id: message,
                         chat: Some(chat),
+                        quote: None,
                     });
                     self.focus_composer = true;
                 }
@@ -16607,6 +16651,7 @@ mod tests {
         let quote = crate::model::ReplyTarget {
             id: "source-message".into(),
             chat: Some("source@g.us".into()),
+            quote: None,
         };
         events
             .send(Event::SendRefused {
@@ -26316,6 +26361,7 @@ mod tests {
         let target = ReplyTarget {
             id: "original".into(),
             chat: Some("12345@g.us".into()),
+            quote: None,
         };
         app.reply_to = Some(target.clone());
         app.open_chat(other.into());
@@ -26340,6 +26386,7 @@ mod tests {
         let target = ReplyTarget {
             id: "original".into(),
             chat: Some("12345@g.us".into()),
+            quote: None,
         };
         app.reply_to = Some(target.clone());
         app.composer = "Private draft".into();
@@ -26372,6 +26419,7 @@ mod tests {
             let quote = ReplyTarget {
                 id: "original".into(),
                 chat: Some("12345@g.us".into()),
+                quote: None,
             };
             app.chats
                 .push(Chat::new(left.into(), "Left fixture".into()));
@@ -26615,6 +26663,7 @@ mod tests {
                 let target = ReplyTarget {
                     id: "original".into(),
                     chat: Some(group.into()),
+                    quote: None,
                 };
                 app.reply_to = Some(target.clone());
                 app.settings.chat_lock_code_hash = Some("synthetic authenticated verifier".into());

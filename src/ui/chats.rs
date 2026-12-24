@@ -2040,8 +2040,17 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     if let Some((area, prefix, full)) = full_preview {
         full_preview_tooltip(app, ui, &chat.id, area, &prefix, &full);
     }
+    let alt_held = ui.input(|input| input.modifiers.alt);
+    if alt_held && response.hovered() {
+        request_peek(app, chat, response.rect, false);
+    }
     if response.clicked() {
-        app.actions.push(Action::OpenChat(chat.id.clone()));
+        if alt_held {
+            request_peek(app, chat, response.rect, true);
+        } else {
+            app.peek_chat = None;
+            app.actions.push(Action::OpenChat(chat.id.clone()));
+        }
     }
     // fastframe's menu measures its rows in the reader's language, so it is
     // as wide as its longest label there (#1162).
@@ -2574,10 +2583,282 @@ fn compact_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat, reveal: bool) -> e
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(title);
+    let alt_held = ui.input(|input| input.modifiers.alt);
+    if alt_held && response.hovered() {
+        request_peek(app, chat, response.rect, false);
+    }
     if response.clicked() {
-        app.actions.push(Action::OpenChat(chat.id.clone()));
+        if alt_held {
+            request_peek(app, chat, response.rect, true);
+        } else {
+            app.peek_chat = None;
+            app.actions.push(Action::OpenChat(chat.id.clone()));
+        }
     }
     response
+}
+
+/// Starts or updates a stealth Telegram-style Alt-peek preview for `chat`
+/// without opening it or sending any read receipts.
+fn request_peek(app: &mut App, chat: &Chat, anchor: Rect, pin: bool) {
+    if chat.locked && !app.locked_folder_open() {
+        return;
+    }
+    let already_pinned = app
+        .peek_chat
+        .as_ref()
+        .is_some_and(|(id, _, pinned)| id == &chat.id && *pinned);
+    app.peek_chat = Some((chat.id.clone(), anchor, pin || already_pinned));
+    let needs_load = app
+        .conversations
+        .get(&chat.id)
+        .is_none_or(|conversation| conversation.messages.is_empty());
+    if needs_load && app.peek_requested.as_deref() != Some(chat.id.as_str()) {
+        app.backend
+            .send(crate::backend::Command::PeekChat(chat.id.clone()));
+        app.peek_requested = Some(chat.id.clone());
+    }
+}
+
+/// Paints the floating Telegram-style Alt-peek chat preview card when active.
+/// Never opens the chat, never clears unread counts, and never sends read receipts.
+pub fn show_peek(app: &mut App, ctx: &egui::Context) {
+    if app.app_lock.is_locked() {
+        app.peek_chat = None;
+        return;
+    }
+    let Some((chat_id, anchor, pinned)) = app.peek_chat.clone() else {
+        return;
+    };
+    let alt_held = ctx.input(|input| input.modifiers.alt);
+    let esc_pressed = ctx.input(|input| input.key_pressed(egui::Key::Escape));
+    if esc_pressed || (!pinned && !alt_held) {
+        app.peek_chat = None;
+        return;
+    }
+    let Some(chat) = app.chat(&chat_id).cloned() else {
+        app.peek_chat = None;
+        return;
+    };
+    if chat.locked && !app.locked_folder_open() {
+        app.peek_chat = None;
+        return;
+    }
+    let palette = app.palette;
+    let locale = app.locale;
+    let screen = ctx.content_rect();
+    let card_width = 410.0_f32.min((screen.width() - 32.0).max(260.0));
+    let card_height = 480.0_f32.min((screen.height() - 48.0).max(240.0));
+    let preferred_x = anchor.right() + 12.0;
+    let x = if preferred_x + card_width <= screen.right() - 12.0 {
+        preferred_x
+    } else {
+        (screen.right() - card_width - 16.0).max(screen.left() + 12.0)
+    };
+    let y = (anchor.top() - 40.0).clamp(
+        screen.top() + 16.0,
+        (screen.bottom() - card_height - 16.0).max(screen.top() + 16.0),
+    );
+    let title = app.chat_title(&chat);
+    let is_group = chat.kind == crate::model::ChatKind::Group;
+    let messages: Vec<Message> = app
+        .conversations
+        .get(&chat_id)
+        .map(|conversation| {
+            let len = conversation.messages.len();
+            conversation.messages[len.saturating_sub(25)..].to_vec()
+        })
+        .unwrap_or_default();
+
+    let mut close_peek = false;
+    let mut open_chat_now = false;
+    let frame = Frame::NONE
+        .fill(palette.chat)
+        .stroke(egui::Stroke::new(1.0, palette.outline))
+        .corner_radius(egui::CornerRadius::same(14))
+        .shadow(egui::Shadow {
+            offset: [0, 8],
+            blur: 24,
+            spread: 2,
+            color: palette.shadow,
+        })
+        .inner_margin(Margin::same(0));
+
+    let area_response = egui::Area::new(egui::Id::unique("chat-alt-peek-card"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(pos2(x, y))
+        .interactable(true)
+        .show(ctx, |ui| {
+            frame.show(ui, |ui| {
+                ui.set_width(card_width);
+                ui.set_height(card_height);
+                Frame::NONE
+                    .fill(palette.surface)
+                    .corner_radius(egui::CornerRadius {
+                        nw: 14,
+                        ne: 14,
+                        sw: 0,
+                        se: 0,
+                    })
+                    .inner_margin(Margin::symmetric(14, 10))
+                    .show(ui, |ui| {
+                        ui.set_width(card_width - 28.0);
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 2.0;
+                                ui.set_max_width((card_width - 110.0).max(120.0));
+                                widgets::rich_text(ui, &title, theme::semibold(14.0), palette.text);
+                                let subtitle = if chat.unread > 0 {
+                                    format!("Peek · {} unread kept", chat.unread)
+                                } else {
+                                    "Peek · read status unchanged".to_owned()
+                                };
+                                theme::text(ui, subtitle, theme::regular(11.5), palette.secondary);
+                            });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if theme::icon_button(
+                                    ui,
+                                    Icon::X,
+                                    16.0,
+                                    palette.secondary,
+                                    palette.text,
+                                    "Close preview (Esc)",
+                                )
+                                .clicked()
+                                {
+                                    close_peek = true;
+                                }
+                                if ui
+                                    .add(
+                                        egui::Button::new(
+                                            egui::RichText::new("Open")
+                                                .size(12.0)
+                                                .color(palette.accent),
+                                        )
+                                        .frame(false),
+                                    )
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .clicked()
+                                {
+                                    open_chat_now = true;
+                                }
+                            });
+                        });
+                    });
+                ui.painter().hline(
+                    ui.min_rect().x_range(),
+                    ui.cursor().top(),
+                    egui::Stroke::new(1.0, palette.outline),
+                );
+                egui::ScrollArea::vertical()
+                    .id_salt(("chat-alt-peek-scroll", &chat_id))
+                    .max_height((card_height - 58.0).max(120.0))
+                    .stick_to_bottom(true)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        Frame::NONE
+                            .inner_margin(Margin::symmetric(12, 10))
+                            .show(ui, |ui| {
+                                ui.set_width(card_width - 24.0);
+                                if messages.is_empty() {
+                                    ui.add_space(24.0);
+                                    ui.vertical_centered(|ui| {
+                                        theme::text(
+                                            ui,
+                                            "Loading preview…",
+                                            theme::regular(13.0),
+                                            palette.secondary,
+                                        );
+                                    });
+                                } else {
+                                    let max_bubble = (card_width - 72.0).max(160.0);
+                                    for message in &messages {
+                                        let bubble_color = if message.from_me {
+                                            palette.bubble_out
+                                        } else {
+                                            palette.bubble_in
+                                        };
+                                        let align = if message.from_me {
+                                            Align::Max
+                                        } else {
+                                            Align::Min
+                                        };
+                                        ui.with_layout(Layout::top_down(align), |ui| {
+                                            Frame::NONE
+                                                .fill(bubble_color)
+                                                .corner_radius(egui::CornerRadius::same(10))
+                                                .inner_margin(Margin::symmetric(10, 6))
+                                                .show(ui, |ui| {
+                                                    ui.set_max_width(max_bubble);
+                                                    if is_group && !message.from_me {
+                                                        let who = app.display_name_or(
+                                                            &message.sender,
+                                                            message.sender_name.as_deref(),
+                                                        );
+                                                        widgets::rich_text(
+                                                            ui,
+                                                            &who,
+                                                            theme::semibold(11.5),
+                                                            palette.accent,
+                                                        );
+                                                    }
+                                                    if let Some(quoted) = &message.quoted {
+                                                        let q = crate::markup::plain(
+                                                            &quoted.summary,
+                                                            &[],
+                                                        );
+                                                        if !q.is_empty() {
+                                                            widgets::rich_text(
+                                                                ui,
+                                                                &format!("▎ {q}"),
+                                                                theme::regular(11.5),
+                                                                palette.secondary,
+                                                            );
+                                                        }
+                                                    }
+                                                    let body = crate::markup::plain(
+                                                        &message.summary_in(locale),
+                                                        &app.mention_list(message),
+                                                    );
+                                                    let body_display: String =
+                                                        body.chars().take(360).collect();
+                                                    widgets::rich_text(
+                                                        ui,
+                                                        &body_display,
+                                                        theme::regular(13.0),
+                                                        palette.text,
+                                                    );
+                                                    theme::text(
+                                                        ui,
+                                                        crate::util::clock(message.timestamp),
+                                                        theme::regular(10.5),
+                                                        palette.secondary,
+                                                    );
+                                                });
+                                        });
+                                        ui.add_space(6.0);
+                                    }
+                                }
+                            });
+                    });
+            });
+        });
+
+    if pinned
+        && ctx.input(|input| input.pointer.any_pressed())
+        && let Some(pos) = ctx.input(|input| input.pointer.interact_pos())
+        && !area_response.response.rect.contains(pos)
+        && !anchor.contains(pos)
+    {
+        close_peek = true;
+    }
+
+    if open_chat_now {
+        app.peek_chat = None;
+        app.actions.push(Action::OpenChat(chat_id));
+    } else if close_peek {
+        app.peek_chat = None;
+    }
 }
 
 /// Centre of the unread badge on a collapsed avatar. A "99+" badge, the
