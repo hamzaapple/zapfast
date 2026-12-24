@@ -508,9 +508,23 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
     body(&palette, ui, |ui| {
         progress(ui, &palette, group.statuses.len(), index);
         ui.add_space(GAP);
-        let reply_bar_h = if status.from_me { 0.0 } else { 48.0 };
+        let own_likes = if status.from_me {
+            app.status_reactions
+                .get(&status.id)
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let footer_h = if !status.from_me {
+            98.0
+        } else if !own_likes.is_empty() {
+            36.0
+        } else {
+            0.0
+        };
         let avail = ui.available_size();
-        let card_size = vec2(avail.x, (avail.y - reply_bar_h).max(80.0));
+        let card_size = vec2(avail.x, (avail.y - footer_h).max(80.0));
         let (card, _) = ui.allocate_exact_size(card_size, Sense::hover());
         ui.ctx()
             .data_mut(|data| data.insert_temp(card_rect_id(), card));
@@ -557,8 +571,42 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
             actions.push(Action::NextStatus);
         }
         if !status.from_me {
-            ui.add_space(10.0);
+            ui.add_space(8.0);
             status_reply_bar(app, ui, &status, &mut actions);
+        } else if !own_likes.is_empty() {
+            ui.add_space(8.0);
+            ui.vertical_centered(|ui| {
+                let tooltip = own_likes
+                    .iter()
+                    .map(|(_, name, emoji)| format!("{emoji} {name}"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let label = format!("{} {}", own_likes.len(), gettext(locale, "reactions"));
+                let resp = Frame::new()
+                    .fill(palette.surface)
+                    .stroke(egui::Stroke::new(1.0, palette.outline))
+                    .corner_radius(egui::CornerRadius::same(14))
+                    .inner_margin(Margin::symmetric(12, 4))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            let heart = widgets::line(
+                                ui,
+                                "💚",
+                                theme::regular(15.0),
+                                palette.text,
+                                24.0,
+                                1,
+                            );
+                            let (hrect, _) =
+                                ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                            heart.paint(ui, hrect.center() - heart.size() / 2.0, palette.text);
+                            widgets::rich_text(ui, &label, theme::medium(12.5), palette.text);
+                        });
+                    })
+                    .response;
+                resp.on_hover_text(tooltip);
+            });
         }
     });
     // Arrow keys step through the run while no field holds the keyboard.
@@ -577,7 +625,11 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
 /// The round buttons on a card's edges that step through a run.
 const ARROW: f32 = 36.0;
 
-/// Reply input, quick emoji reactions, and Like heart button under a contact's status.
+/// Official WhatsApp Status quick reaction emojis (sent as quoted status DM replies)
+/// plus the dedicated Status Like heart (`💚`, sent to `status@broadcast`).
+const STATUS_QUICK_EMOJIS: [&str; 8] = ["😍", "😂", "😮", "😢", "🙏", "👏", "🎉", "💯"];
+
+/// Official WhatsApp-style Status reaction pill + reply input + Like heart button.
 fn status_reply_bar(
     app: &mut App,
     ui: &mut egui::Ui,
@@ -586,41 +638,85 @@ fn status_reply_bar(
 ) {
     let palette = app.palette;
     let locale = app.locale;
-    let current_reaction = app.status_liked.get(&status.id).cloned();
-    let liked = current_reaction.as_deref() == Some("💚");
+    let liked = app
+        .status_liked
+        .get(&status.id)
+        .is_some_and(|emoji| !emoji.is_empty());
     let just_sent = app
         .status_reply_sent
         .as_ref()
         .is_some_and(|(id, at)| id == &status.id && at.elapsed().as_secs_f32() < 2.5);
     if just_sent {
         ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(500));
+            .request_repaint_after(std::time::Duration::from_millis(400));
     }
 
+    // 1) Centered full-color emoji reaction pill matching official WhatsApp Status
+    ui.vertical_centered(|ui| {
+        Frame::new()
+            .fill(palette.surface)
+            .stroke(egui::Stroke::new(1.0, palette.outline))
+            .corner_radius(egui::CornerRadius::same(22))
+            .inner_margin(Margin::symmetric(10, 4))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for emoji in STATUS_QUICK_EMOJIS {
+                        let line =
+                            widgets::line(ui, emoji, theme::regular(22.0), palette.text, 40.0, 1);
+                        let (rect, response) =
+                            ui.allocate_exact_size(Vec2::splat(34.0), Sense::click());
+                        if response.hovered() {
+                            ui.painter()
+                                .circle_filled(rect.center(), 17.0, palette.surface_hover);
+                        }
+                        line.paint(ui, rect.center() - line.size() / 2.0, palette.text);
+                        let response = response
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .on_hover_text(gettext(locale, "Send quick reaction").as_ref());
+                        if response.clicked() {
+                            // Official WhatsApp sends the 8 status quick reactions as quoted status DM replies.
+                            actions.push(Action::ReplyStatus {
+                                id: status.id.clone(),
+                                sender: status.sender.clone(),
+                                text: emoji.to_owned(),
+                            });
+                        }
+                    }
+                });
+            });
+    });
+
+    ui.add_space(8.0);
+
+    // 2) Reply text input + Send button + Official WhatsApp Status Like Heart button
     ui.horizontal(|ui| {
-        ui.set_min_height(36.0);
-        ui.spacing_mut().item_spacing.x = 6.0;
-        let quick = ["😂", "😮", "🔥", "🙏"];
-        let buttons_w = 38.0 + 38.0 + (quick.len() as f32 * 30.0) + 32.0;
-        let input_w = (ui.available_width() - buttons_w).max(120.0);
+        ui.set_min_height(38.0);
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let buttons_w = 88.0;
+        let input_w = (ui.available_width() - buttons_w).max(140.0);
 
         let hint = if just_sent {
-            gettext(locale, "Reply sent")
+            gettext(locale, "Sent!")
         } else {
             gettext(locale, "Reply to status…")
         };
         let response = ui.add_sized(
-            vec2(input_w, 34.0),
+            vec2(input_w, 36.0),
             egui::TextEdit::singleline(&mut app.status_reply)
-                .hint_text(RichText::new(hint.as_ref()).color(palette.dim))
-                .margin(Margin::symmetric(12, 7)),
+                .hint_text(RichText::new(hint.as_ref()).color(if just_sent {
+                    palette.accent
+                } else {
+                    palette.dim
+                }))
+                .margin(Margin::symmetric(14, 8)),
         );
         let submit = response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         let can_send = !app.status_reply.trim().is_empty();
         let send_clicked = theme::icon_button(
             ui,
             Icon::Send,
-            18.0,
+            19.0,
             if can_send {
                 palette.accent
             } else {
@@ -638,54 +734,37 @@ fn status_reply_bar(
             });
         }
 
-        // Quick reaction buttons
-        for emoji in quick {
-            let active = current_reaction.as_deref() == Some(emoji);
-            let btn = ui
-                .add(
-                    egui::Button::new(RichText::new(emoji).size(15.0))
-                        .fill(if active {
-                            palette.surface_active
-                        } else {
-                            Color32::TRANSPARENT
-                        })
-                        .corner_radius(egui::CornerRadius::same(14))
-                        .min_size(vec2(26.0, 28.0)),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            if btn.clicked() {
-                actions.push(Action::ReactStatus {
-                    id: status.id.clone(),
-                    sender: status.sender.clone(),
-                    emoji: if active {
-                        String::new()
-                    } else {
-                        emoji.to_owned()
-                    },
-                });
-            }
-        }
-
-        // WhatsApp-style Like heart button (sends 💚 status reaction)
-        let heart_color = if liked {
-            palette.accent
-        } else {
-            palette.secondary
-        };
-        let heart_label = if liked {
-            gettext(locale, "Unlike status")
+        // Official WhatsApp Status Like button (sends 💚 status@broadcast reaction)
+        let (like_rect, like_resp) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::click());
+        let like_label = if liked {
+            gettext(locale, "Liked (click to unlike)")
         } else {
             gettext(locale, "Like status")
         };
-        let heart_btn = theme::icon_button(
-            ui,
-            Icon::Heart,
-            19.0,
-            heart_color,
-            palette.accent,
-            heart_label.as_ref(),
-        );
-        if heart_btn.clicked() {
+        let like_resp = like_resp
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(like_label.as_ref());
+        let circle_fill = if liked {
+            palette.accent
+        } else if like_resp.hovered() {
+            palette.surface_hover
+        } else {
+            palette.surface
+        };
+        ui.painter()
+            .circle_filled(like_rect.center(), 17.5, circle_fill);
+        if !liked {
+            ui.painter().circle_stroke(
+                like_rect.center(),
+                17.5,
+                egui::Stroke::new(1.0, palette.outline),
+            );
+            theme::paint_icon(ui, Icon::Heart, like_rect, 18.0, palette.text);
+        } else {
+            // Paint crisp white heart inside WhatsApp green circle
+            theme::paint_icon(ui, Icon::Heart, like_rect, 18.0, Color32::WHITE);
+        }
+        if like_resp.clicked() {
             actions.push(Action::ReactStatus {
                 id: status.id.clone(),
                 sender: status.sender.clone(),
@@ -1130,6 +1209,7 @@ fn composer(app: &mut App, ui: &mut egui::Ui) {
                     {
                         app.status_image = None;
                     }
+                    audience_button(app, ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = GAP;
                         let post = ui.add_enabled_ui(!posting, |ui| {
@@ -1184,6 +1264,8 @@ fn composer(app: &mut App, ui: &mut egui::Ui) {
                 for background in BACKGROUNDS {
                     swatch(app, ui, background);
                 }
+                ui.add_space(6.0);
+                audience_button(app, ui);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = GAP;
                     let ready = !posting && !app.status_text.trim().is_empty();
@@ -1219,7 +1301,258 @@ fn composer(app: &mut App, ui: &mut egui::Ui) {
             },
         );
     });
+    if app.status_audience_open {
+        audience_modal(app, ui.ctx(), &mut actions);
+    }
     app.actions.extend(actions);
+}
+
+/// Short human-readable label for the currently selected Status audience.
+fn audience_label(locale: Locale, audience: &crate::settings::StatusAudience) -> String {
+    use crate::settings::StatusAudience;
+    match audience {
+        StatusAudience::PhoneDefault => gettext(locale, "Status (Phone default)").into_owned(),
+        StatusAudience::AllContacts => gettext(locale, "Status (All contacts)").into_owned(),
+        StatusAudience::Except { excluded } => {
+            format!("{} ({})", gettext(locale, "Except"), excluded.len())
+        }
+        StatusAudience::Only { included } => {
+            format!("{} ({})", gettext(locale, "Only"), included.len())
+        }
+    }
+}
+
+/// Interactive pill in the Status composer to customize who sees this Status.
+fn audience_button(app: &mut App, ui: &mut egui::Ui) {
+    let palette = app.palette;
+    let label = audience_label(app.locale, &app.account().settings.status_audience);
+    let custom = !matches!(
+        app.account().settings.status_audience,
+        crate::settings::StatusAudience::PhoneDefault
+    );
+    let btn = ui
+        .add(
+            egui::Button::new(
+                RichText::new(label)
+                    .font(theme::medium(12.5))
+                    .color(if custom { palette.accent } else { palette.text }),
+            )
+            .fill(if custom {
+                palette.accent.gamma_multiply(0.14)
+            } else {
+                palette.surface
+            })
+            .stroke(egui::Stroke::new(
+                1.0,
+                if custom {
+                    palette.accent.gamma_multiply(0.5)
+                } else {
+                    palette.outline
+                },
+            ))
+            .corner_radius(egui::CornerRadius::same(14))
+            .min_size(vec2(0.0, 28.0)),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(gettext(app.locale, "Choose who can see your status").as_ref());
+    if btn.clicked() {
+        app.status_audience_open = !app.status_audience_open;
+    }
+}
+
+/// Modal dialog for customizing Status privacy (All / Except / Only specific contacts).
+fn audience_modal(app: &mut App, ctx: &egui::Context, actions: &mut Vec<Action>) {
+    use crate::settings::StatusAudience;
+    let palette = app.palette;
+    let locale = app.locale;
+    let mut current = app.account().settings.status_audience.clone();
+    let mut close = ctx.input(|i| i.key_pressed(Key::Escape));
+
+    let frame = Frame::new()
+        .fill(palette.overlay)
+        .stroke(egui::Stroke::new(1.0, palette.outline))
+        .corner_radius(egui::CornerRadius::same(theme::RADIUS + 4))
+        .inner_margin(Margin::same(18))
+        .shadow(palette.modal_shadow());
+
+    egui::Window::new(gettext(locale, "Status privacy").as_ref())
+        .id(egui::Id::unique("status-audience-modal"))
+        .title_bar(false)
+        .resizable(false)
+        .collapsible(false)
+        .frame(frame)
+        .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .show(ctx, |ui| {
+            ui.set_width(380.0_f32.min((ctx.content_rect().width() - 48.0).max(260.0)));
+            ui.horizontal(|ui| {
+                theme::text(
+                    ui,
+                    gettext(locale, "Status privacy").as_ref(),
+                    theme::bold(18.0),
+                    palette.text,
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    close |= theme::icon_button(
+                        ui,
+                        Icon::X,
+                        18.0,
+                        palette.secondary,
+                        palette.text,
+                        gettext(locale, "Close").as_ref(),
+                    )
+                    .clicked();
+                });
+            });
+            ui.add_space(10.0);
+
+            let mut changed = false;
+            let is_phone = matches!(current, StatusAudience::PhoneDefault);
+            let is_all = matches!(current, StatusAudience::AllContacts);
+            let is_except = matches!(current, StatusAudience::Except { .. });
+            let is_only = matches!(current, StatusAudience::Only { .. });
+
+            if ui
+                .radio(is_phone, gettext(locale, "Phone default").as_ref())
+                .clicked()
+                && !is_phone
+            {
+                current = StatusAudience::PhoneDefault;
+                changed = true;
+            }
+            if ui
+                .radio(is_all, gettext(locale, "My contacts (all)").as_ref())
+                .clicked()
+                && !is_all
+            {
+                current = StatusAudience::AllContacts;
+                changed = true;
+            }
+            if ui
+                .radio(is_except, gettext(locale, "My contacts except…").as_ref())
+                .clicked()
+                && !is_except
+            {
+                let prev = match &current {
+                    StatusAudience::Except { excluded } => excluded.clone(),
+                    _ => Vec::new(),
+                };
+                current = StatusAudience::Except { excluded: prev };
+                changed = true;
+            }
+            if ui
+                .radio(is_only, gettext(locale, "Only share with…").as_ref())
+                .clicked()
+                && !is_only
+            {
+                let prev = match &current {
+                    StatusAudience::Only { included } => included.clone(),
+                    _ => Vec::new(),
+                };
+                current = StatusAudience::Only { included: prev };
+                changed = true;
+            }
+
+            if let StatusAudience::Except { excluded: list }
+            | StatusAudience::Only { included: list } = &mut current
+            {
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    let count_text = format!("{} selected", list.len());
+                    widgets::rich_text(ui, &count_text, theme::semibold(12.5), palette.accent);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if !list.is_empty()
+                            && ui
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new(gettext(locale, "Clear").as_ref())
+                                            .font(theme::medium(12.0))
+                                            .color(palette.secondary),
+                                    )
+                                    .fill(Color32::TRANSPARENT),
+                                )
+                                .clicked()
+                        {
+                            list.clear();
+                            changed = true;
+                        }
+                    });
+                });
+                ui.add_space(4.0);
+                ui.add_sized(
+                    vec2(ui.available_width(), 32.0),
+                    egui::TextEdit::singleline(&mut app.status_audience_search)
+                        .hint_text(gettext(locale, "Search contacts…").as_ref())
+                        .margin(Margin::symmetric(10, 6)),
+                );
+                ui.add_space(6.0);
+
+                // Collect unique direct contacts (saved contacts + direct chats)
+                let query = app.status_audience_search.trim().to_lowercase();
+                let mut people: Vec<(String, String)> = Vec::new();
+                let mut seen = std::collections::HashSet::new();
+                for contact in app.contacts.values() {
+                    if (contact.id.ends_with("@s.whatsapp.net") || contact.id.ends_with("@lid"))
+                        && seen.insert(contact.id.clone())
+                    {
+                        let name = app.display_name(&contact.id);
+                        people.push((contact.id.clone(), name));
+                    }
+                }
+                for chat in &app.chats {
+                    if chat.kind == crate::model::ChatKind::Direct
+                        && !chat.is_channel()
+                        && seen.insert(chat.id.clone())
+                    {
+                        let name = app.chat_title(chat);
+                        people.push((chat.id.clone(), name));
+                    }
+                }
+                people.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
+
+                egui::ScrollArea::vertical()
+                    .id_salt("status-audience-contacts")
+                    .max_height(240.0)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        for (id, name) in people {
+                            if !query.is_empty()
+                                && !name.to_lowercase().contains(&query)
+                                && !id.to_lowercase().contains(&query)
+                            {
+                                continue;
+                            }
+                            let mut checked = list.iter().any(|item| item == &id);
+                            if ui.checkbox(&mut checked, &name).changed() {
+                                if checked {
+                                    if !list.iter().any(|item| item == &id) {
+                                        list.push(id);
+                                    }
+                                } else {
+                                    list.retain(|item| item != &id);
+                                }
+                                changed = true;
+                            }
+                        }
+                    });
+            }
+
+            if changed {
+                actions.push(Action::SetStatusAudience(current));
+            }
+            ui.add_space(12.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if theme::pill_button(ui, &palette, gettext(locale, "Done").as_ref(), true)
+                    .clicked()
+                {
+                    close = true;
+                }
+            });
+        });
+
+    if close {
+        app.status_audience_open = false;
+        app.status_audience_search.clear();
+    }
 }
 
 /// One background to pick for a text status.

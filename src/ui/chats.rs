@@ -261,6 +261,34 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(room.right);
                         header_button_row(app, ui, &buttons, false);
+                        // Always-on-Top floating phone window Pin toggle
+                        let pin_icon = if app.window_pinned {
+                            Icon::PinOff
+                        } else {
+                            Icon::Pin
+                        };
+                        let pin_color = if app.window_pinned {
+                            palette.accent
+                        } else {
+                            palette.secondary
+                        };
+                        let pin_tip = if app.window_pinned {
+                            crate::i18n::gettext(app.locale, "Unpin floating phone window (Alt+P)")
+                        } else {
+                            crate::i18n::gettext(app.locale, "Pin on top at phone size (Alt+P)")
+                        };
+                        if theme::icon_button(
+                            ui,
+                            pin_icon,
+                            HEADER_ICON,
+                            pin_color,
+                            palette.accent,
+                            pin_tip.as_ref(),
+                        )
+                        .clicked()
+                        {
+                            app.actions.push(Action::ToggleWindowPin);
+                        }
                         if app.page == Page::Chats
                             && !app.show_archived
                             && !app.locked_folder

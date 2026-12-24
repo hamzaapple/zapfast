@@ -612,6 +612,7 @@ pub enum Command {
         attempt: u64,
         text: String,
         background: u32,
+        audience: crate::settings::StatusAudience,
     },
     /// Posts a picture status, `path` pointing at the picture; `caption` rides
     /// along with it.
@@ -619,6 +620,7 @@ pub enum Command {
         attempt: u64,
         path: PathBuf,
         caption: Option<String>,
+        audience: crate::settings::StatusAudience,
     },
     /// Picks a picture for a status post with the desktop picker; `token`
     /// comes back with the answer, so a late pick cannot fill a newer draft.
@@ -1816,6 +1818,13 @@ pub enum Event {
     /// A reaction to a contact's status update was dispatched.
     StatusReacted {
         id: String,
+        emoji: String,
+    },
+    /// Someone liked/reacted to one of our own status updates.
+    StatusReactionReceived {
+        id: String,
+        sender: ChatId,
+        sender_name: Option<String>,
         emoji: String,
     },
     /// Per-chat local badges: remotely deleted (kept locally) and unwrapped view-once ids.

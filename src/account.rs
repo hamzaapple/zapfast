@@ -180,6 +180,12 @@ pub struct Account {
     pub status_liked: HashMap<String, String>,
     /// Brief confirmation banner in the status viewer after sending a reply.
     pub status_reply_sent: Option<(String, std::time::Instant)>,
+    /// Incoming likes/reactions on our own statuses: status_id -> Vec<(sender_id, display_name, emoji)>.
+    pub status_reactions: HashMap<String, Vec<(String, String, String)>>,
+    /// Whether the Status privacy/audience contact picker is open in the composer.
+    pub status_audience_open: bool,
+    /// Search filter inside the Status privacy contact picker.
+    pub status_audience_search: String,
     /// Per-chat message ids kept locally after remote deletion (AyuGram-style).
     pub deleted_messages: HashMap<ChatId, HashSet<String>>,
     /// Per-chat message ids unwrapped from view-once media.
@@ -370,6 +376,9 @@ impl Account {
             status_reply: String::new(),
             status_liked: HashMap::new(),
             status_reply_sent: None,
+            status_reactions: HashMap::new(),
+            status_audience_open: false,
+            status_audience_search: String::new(),
             deleted_messages: HashMap::new(),
             view_once_messages: HashMap::new(),
             recording_chat: None,

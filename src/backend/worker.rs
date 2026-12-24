@@ -8493,12 +8493,14 @@ impl Worker {
                 attempt,
                 text,
                 background,
-            } => self.send_status_text(attempt, text, background),
+                audience,
+            } => self.send_status_text(attempt, text, background, audience),
             Command::SendStatusImage {
                 attempt,
                 path,
                 caption,
-            } => self.send_status_image(attempt, path, caption),
+                audience,
+            } => self.send_status_image(attempt, path, caption, audience),
             Command::PickStatusImage { token } => self.pick_status_image(token),
             Command::MarkStatusViewed {
                 id,

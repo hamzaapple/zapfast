@@ -138,7 +138,22 @@ impl Worker {
             }
             return;
         }
-        if base.reaction_message.is_set() || base.enc_reaction_message.is_set() {
+        if let Some(reaction) = base.reaction_message.as_option() {
+            if let Some(target_id) = reaction.key.as_option().and_then(|key| key.id.clone()) {
+                let emoji = reaction.text.clone().unwrap_or_default();
+                let sender_name = (!info.push_name.is_empty())
+                    .then(|| info.push_name.to_string())
+                    .or_else(|| self.name_for(&sender));
+                self.emit(Event::StatusReactionReceived {
+                    id: target_id,
+                    sender,
+                    sender_name,
+                    emoji,
+                });
+            }
+            return;
+        }
+        if base.enc_reaction_message.is_set() {
             return;
         }
         let background = base
@@ -345,15 +360,75 @@ impl Worker {
         Ok((recipients, privacy))
     }
 
+    /// Resolves status recipients for an explicit user-selected audience override,
+    /// or delegates to the phone's synced privacy setting for `PhoneDefault`.
+    fn status_recipients_for(
+        &self,
+        client: &Client,
+        audience: &crate::settings::StatusAudience,
+    ) -> Result<(Vec<Jid>, whatsapp_rust::StatusPrivacySetting), String> {
+        use crate::settings::StatusAudience;
+        use whatsapp_rust::StatusPrivacySetting;
+        if matches!(audience, StatusAudience::PhoneDefault) {
+            return self.status_recipients(client);
+        }
+        let user = |id: &str| {
+            id.parse::<Jid>()
+                .ok()
+                .filter(|jid| jid.is_pn() || jid.is_lid())
+        };
+        let mut saved: Vec<Jid> = self
+            .contacts
+            .values()
+            .filter(|contact| contact.saved)
+            .filter_map(|contact| user(&contact.id))
+            .collect();
+        if saved.is_empty() {
+            saved = self
+                .contacts
+                .values()
+                .filter_map(|contact| user(&contact.id))
+                .collect();
+        }
+        let (mut recipients, privacy) = match audience {
+            StatusAudience::PhoneDefault => unreachable!(),
+            StatusAudience::AllContacts => (saved, StatusPrivacySetting::Contacts),
+            StatusAudience::Except { excluded } => {
+                let excluded_keys: Vec<String> =
+                    excluded.iter().map(|id| self.canonical_str(id)).collect();
+                let filtered = saved
+                    .into_iter()
+                    .filter(|jid| !excluded_keys.contains(&self.canonical(jid)))
+                    .collect();
+                (filtered, StatusPrivacySetting::DenyList)
+            }
+            StatusAudience::Only { included } => {
+                let picked: Vec<Jid> = included.iter().filter_map(|id| user(id)).collect();
+                (picked, StatusPrivacySetting::AllowList)
+            }
+        };
+        recipients.sort_by_key(|jid| self.canonical(jid));
+        recipients.dedup_by(|left, right| self.canonical(left) == self.canonical(right));
+        if recipients.is_empty() {
+            return Err(crate::i18n::gettext(
+                self.locale,
+                "No contacts selected to share the status with",
+            )
+            .into_owned());
+        }
+        Ok((recipients, privacy))
+    }
+
     /// The client and audience for a post, or the post's failure told to
     /// the window.
     fn status_send_target(
         &mut self,
         attempt: u64,
+        audience: &crate::settings::StatusAudience,
     ) -> Option<(Arc<Client>, Vec<Jid>, whatsapp_rust::StatusPrivacySetting)> {
         let target = match self.client.clone() {
             Some(client) => self
-                .status_recipients(&client)
+                .status_recipients_for(&client, audience)
                 .map(|(recipients, privacy)| (client, recipients, privacy)),
             None => {
                 Err(crate::i18n::gettext(self.locale, "Not connected to WhatsApp").into_owned())
@@ -368,8 +443,15 @@ impl Worker {
         }
     }
 
-    pub(super) fn send_status_text(&mut self, attempt: u64, text: String, background: u32) {
-        let Some((client, recipients, privacy)) = self.status_send_target(attempt) else {
+    pub(super) fn send_status_text(
+        &mut self,
+        attempt: u64,
+        text: String,
+        background: u32,
+        audience: crate::settings::StatusAudience,
+    ) {
+        let Some((client, recipients, privacy)) = self.status_send_target(attempt, &audience)
+        else {
             return;
         };
         let options = whatsapp_rust::StatusSendOptions::default().with_privacy(privacy);
@@ -434,8 +516,10 @@ impl Worker {
         attempt: u64,
         path: PathBuf,
         caption: Option<String>,
+        audience: crate::settings::StatusAudience,
     ) {
-        let Some((client, recipients, privacy)) = self.status_send_target(attempt) else {
+        let Some((client, recipients, privacy)) = self.status_send_target(attempt, &audience)
+        else {
             return;
         };
         let options = whatsapp_rust::StatusSendOptions::default().with_privacy(privacy);
@@ -654,7 +738,7 @@ impl Worker {
         self.emit(Event::StatusReplied { id, sender });
     }
 
-    /// Sends or clears a reaction (e.g. heart) on a contact's status update.
+    /// Sends or clears an official WhatsApp Status Like (`💚`) on a contact's status update.
     pub(super) fn react_status(&mut self, id: String, sender: ChatId, emoji: String) {
         let Some(client) = self.connected_client() else {
             self.emit(Event::Error(
@@ -662,13 +746,16 @@ impl Worker {
             ));
             return;
         };
+        let participant = Self::jid_of(&sender)
+            .map(|jid| jid.to_non_ad_string())
+            .unwrap_or(sender);
         let status_jid = Jid::status_broadcast();
         let key = {
             let mut proto = wa::MessageKey::default();
             proto.remote_jid = Some(status_jid.to_string());
             proto.from_me = Some(false);
             proto.id = Some(id.clone());
-            proto.participant = Some(sender);
+            proto.participant = Some(participant);
             proto
         };
         let sent_emoji = emoji.clone();

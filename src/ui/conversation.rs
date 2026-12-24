@@ -479,7 +479,7 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                 let community = app.community_of_chat(chat).cloned();
                 let community_button = if community.is_some() { 1.0 } else { 0.0 };
                 let extra = room.right + caption_gap(room.right);
-                let buttons = if narrow { 3.0 } else { 2.0 } + call_buttons + community_button;
+                let buttons = if narrow { 4.0 } else { 3.0 } + call_buttons + community_button;
                 // In a narrow pane, or on vibrant glass, which takes more room,
                 // Search and the call buttons go into More rather than push
                 // the name under them.
@@ -840,6 +840,36 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                                 app.actions.push(Action::CloseChat);
                             }
                         });
+                    // Always-on-Top floating phone window Pin toggle (stays accessible in narrow phone mode)
+                    let pin_glass = ui.painter().add(egui::Shape::Noop);
+                    let pin_tip = if app.window_pinned {
+                        crate::i18n::gettext(app.locale, "Unpin floating phone window (Alt+P)")
+                    } else {
+                        crate::i18n::gettext(app.locale, "Pin on top at phone size (Alt+P)")
+                    };
+                    let pin_btn = theme::icon_button(
+                        ui,
+                        if app.window_pinned {
+                            Icon::PinOff
+                        } else {
+                            Icon::Pin
+                        },
+                        18.0,
+                        if app.window_pinned {
+                            palette.accent
+                        } else {
+                            palette.secondary
+                        },
+                        palette.accent,
+                        pin_tip.as_ref(),
+                    );
+                    if palette.vibrant() {
+                        ui.painter()
+                            .set(pin_glass, glass_button(&palette, pin_btn.rect));
+                    }
+                    if pin_btn.clicked() {
+                        app.actions.push(Action::ToggleWindowPin);
+                    }
                     // A person's chat calls them and a group's starts a call
                     // in the group; a channel, a broadcast list and the chat
                     // with ourselves have no call button. While this chat has

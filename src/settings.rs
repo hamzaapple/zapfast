@@ -947,6 +947,21 @@ impl Settings {
     }
 }
 
+/// Who receives Status updates posted from ZapFast.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum StatusAudience {
+    /// Follow whatever audience the phone has set in WhatsApp Status privacy.
+    #[default]
+    PhoneDefault,
+    /// Share with all saved contacts.
+    AllContacts,
+    /// Share with all saved contacts except the listed JIDs.
+    Except { excluded: Vec<String> },
+    /// Share only with the listed JIDs.
+    Only { included: Vec<String> },
+}
+
 /// Per-chat privacy overrides (ghost controls for a specific contact or group).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -996,6 +1011,8 @@ pub struct AccountSettings {
     pub keep_revoked_messages: bool,
     /// Unwrap and show view-once media locally whenever the media payload arrives.
     pub open_view_once: bool,
+    /// Audience override for Status updates posted from ZapFast.
+    pub status_audience: StatusAudience,
 }
 
 impl Default for AccountSettings {
@@ -1015,6 +1032,7 @@ impl Default for AccountSettings {
             chat_privacy: std::collections::BTreeMap::new(),
             keep_revoked_messages: true,
             open_view_once: true,
+            status_audience: StatusAudience::PhoneDefault,
         }
     }
 }
@@ -1048,6 +1066,7 @@ impl AccountSettings {
             chat_privacy: std::collections::BTreeMap::new(),
             keep_revoked_messages: true,
             open_view_once: true,
+            status_audience: StatusAudience::PhoneDefault,
         }
     }
 

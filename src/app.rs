@@ -962,6 +962,10 @@ pub struct App {
     pub focus_settings_search: bool,
     pub quit_requested: bool,
     pub window_focused: bool,
+    /// Whether the ZapFast window is pinned Always-on-Top at phone size.
+    pub window_pinned: bool,
+    /// Saved `(inner_size, outer_position)` before pinning, restored on unpin.
+    pub window_restore_bounds: Option<(egui::Vec2, Option<egui::Pos2>)>,
     /// The live call, or the outcome of the one that just ended. One call at
     /// a time across every account: there is one microphone.
     pub call: Option<crate::calls::CallUpdate>,
@@ -1952,6 +1956,8 @@ impl App {
             focus_settings_search: false,
             quit_requested: false,
             window_focused: false,
+            window_pinned: false,
+            window_restore_bounds: None,
             call: None,
             call_account: None,
             call_surface_until: None,
@@ -4560,6 +4566,21 @@ impl App {
                     self.status_liked.remove(&id);
                 } else {
                     self.status_liked.insert(id, emoji);
+                }
+            }
+            Event::StatusReactionReceived {
+                id,
+                sender,
+                sender_name,
+                emoji,
+            } => {
+                let display = sender_name
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| self.display_name(&sender));
+                let entry = self.status_reactions.entry(id).or_default();
+                entry.retain(|(who, _, _)| who != &sender);
+                if !emoji.is_empty() {
+                    entry.push((sender, display, emoji));
                 }
             }
             Event::MessageFlags {
@@ -8733,11 +8754,13 @@ impl App {
                 // leaves it to retry.
                 self.status_attempt += 1;
                 let attempt = self.status_attempt;
+                let audience = self.account().settings.status_audience.clone();
                 self.status_posting = Some((attempt, self.status_draft()));
                 self.backend.send(Command::SendStatusText {
                     attempt,
                     text,
                     background,
+                    audience,
                 });
             }
             Action::PickStatusImage => {
@@ -8748,11 +8771,13 @@ impl App {
             Action::PostStatusImage { path, caption } => {
                 self.status_attempt += 1;
                 let attempt = self.status_attempt;
+                let audience = self.account().settings.status_audience.clone();
                 self.status_posting = Some((attempt, self.status_draft()));
                 self.backend.send(Command::SendStatusImage {
                     attempt,
                     path,
                     caption,
+                    audience,
                 });
             }
             Action::RetryStatusMedia { id } => {
@@ -8863,6 +8888,54 @@ impl App {
                         self.unread_focus = Some(crate::account::UnreadFocus::Deck { index: 0 });
                     }
                 }
+            }
+            Action::ToggleWindowPin => {
+                if self.window_pinned {
+                    self.window_pinned = false;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                        egui::WindowLevel::Normal,
+                    ));
+                    if let Some((size, pos)) = self.window_restore_bounds.take() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+                        if let Some(pos) = pos {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                        }
+                    }
+                } else {
+                    let (cur_size, cur_pos, mon_size) = ctx.input(|i| {
+                        let vp = i.viewport();
+                        (
+                            vp.inner_rect.map(|r| r.size()),
+                            vp.outer_rect.map(|r| r.min),
+                            vp.monitor_size,
+                        )
+                    });
+                    if let Some(size) = cur_size {
+                        self.window_restore_bounds = Some((size, cur_pos));
+                    }
+                    self.window_pinned = true;
+                    let phone_w = 400.0;
+                    let phone_h = mon_size
+                        .map(|m| (m.y - 84.0).clamp(640.0, 900.0))
+                        .unwrap_or(760.0);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                        egui::WindowLevel::AlwaysOnTop,
+                    ));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
+                        phone_w, phone_h,
+                    )));
+                    if let Some(m) = mon_size {
+                        let x = (m.x - phone_w - 16.0).max(0.0);
+                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                            x, 12.0,
+                        )));
+                    }
+                }
+            }
+            Action::SetStatusAudience(audience) => {
+                self.account_mut().settings.status_audience = audience;
+                self.account_mut().mark_settings_dirty();
             }
             Action::NavigateBack => self.navigate_back(ctx),
             Action::NavigateForward => self.navigate_forward(ctx),

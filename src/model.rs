@@ -3678,6 +3678,10 @@ pub enum Action {
     UnreadFocusBackToDeck,
     /// Moves straight from the current focused chat to the next unread private chat.
     UnreadFocusNextChat,
+    /// Pins/unpins the ZapFast window as an Always-on-Top phone-sized floating window.
+    ToggleWindowPin,
+    /// Updates the account's Status privacy/audience override.
+    SetStatusAudience(crate::settings::StatusAudience),
     /// Answers the ringing incoming call.
     AnswerCall,
     /// Declines the ringing incoming call.

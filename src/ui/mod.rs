@@ -64,6 +64,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     keys::handle(app, ctx);
     history_buttons(app, ctx);
+    if app.dialog.is_none()
+        && ctx.input_mut(|i| {
+            i.modifiers.alt
+                && !i.modifiers.ctrl
+                && !i.modifiers.command
+                && i.consume_key(egui::Modifiers::ALT, egui::Key::P)
+        })
+    {
+        app.actions.push(Action::ToggleWindowPin);
+    }
     let main_navigation = app.is_linked()
         && app.chat_view()
         && app.dialog.is_none()
