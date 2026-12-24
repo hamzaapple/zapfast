@@ -538,9 +538,33 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
         } else {
             Vec::new()
         };
+        let show_viewers = status.from_me && app.account().settings.show_status_viewers;
+        let show_delivered = show_viewers && app.account().settings.show_status_delivered;
+        let all_viewers = if show_viewers {
+            app.status_views
+                .get(&status.id)
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let confirmed_viewers: Vec<_> = all_viewers
+            .iter()
+            .filter(|v| v.view_count > 0)
+            .cloned()
+            .collect();
+        let delivered_only: Vec<_> = if show_delivered {
+            all_viewers
+                .iter()
+                .filter(|v| v.view_count == 0 && v.delivered_at.is_some())
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
         let footer_h = if !status.from_me {
             98.0
-        } else if !own_likes.is_empty() || can_reshare {
+        } else if show_viewers || !own_likes.is_empty() || can_reshare {
             44.0
         } else {
             0.0
@@ -595,10 +619,110 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
         if !status.from_me {
             ui.add_space(8.0);
             status_reply_bar(app, ui, &status, can_reshare, &mut actions);
-        } else if !own_likes.is_empty() || can_reshare {
+        } else if show_viewers || !own_likes.is_empty() || can_reshare {
+            if app.status_viewers_open && (show_viewers || !own_likes.is_empty()) {
+                status_viewers_sheet(
+                    app,
+                    ui,
+                    card,
+                    &confirmed_viewers,
+                    &delivered_only,
+                    &own_likes,
+                );
+            }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.set_min_height(36.0);
+                ui.spacing_mut().item_spacing.x = 8.0;
+                if show_viewers {
+                    let count_text = if !delivered_only.is_empty() {
+                        format!(
+                            "{} (+{}) {}",
+                            confirmed_viewers.len(),
+                            delivered_only.len(),
+                            gettext(locale, "views")
+                        )
+                    } else {
+                        format!("{} {}", confirmed_viewers.len(), gettext(locale, "views"))
+                    };
+                    let active = app.status_viewers_open;
+                    let fill = if active {
+                        palette.accent.gamma_multiply(0.18)
+                    } else {
+                        palette.surface
+                    };
+                    let stroke = if active {
+                        palette.accent
+                    } else {
+                        palette.outline
+                    };
+                    let resp = Frame::new()
+                        .fill(fill)
+                        .stroke(egui::Stroke::new(1.0, stroke))
+                        .corner_radius(egui::CornerRadius::same(16))
+                        .inner_margin(Margin::symmetric(12, 6))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                theme::icon(
+                                    ui,
+                                    Icon::Eye,
+                                    15.0,
+                                    if active { palette.accent } else { palette.text },
+                                );
+                                theme::text(
+                                    ui,
+                                    count_text,
+                                    theme::medium(12.5),
+                                    if active { palette.accent } else { palette.text },
+                                );
+                            });
+                        })
+                        .response
+                        .interact(Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(gettext(locale, "Viewers and repeat views").as_ref());
+                    if resp.clicked() {
+                        app.status_viewers_open = !app.status_viewers_open;
+                    }
+                }
+                if !own_likes.is_empty() {
+                    let tooltip = own_likes
+                        .iter()
+                        .map(|(_, name, emoji)| format!("{emoji} {name}"))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    let label = format!("{} {}", own_likes.len(), gettext(locale, "reactions"));
+                    let resp = Frame::new()
+                        .fill(palette.surface)
+                        .stroke(egui::Stroke::new(1.0, palette.outline))
+                        .corner_radius(egui::CornerRadius::same(16))
+                        .inner_margin(Margin::symmetric(12, 5))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                let heart = widgets::line(
+                                    ui,
+                                    "💚",
+                                    theme::regular(15.0),
+                                    palette.text,
+                                    24.0,
+                                    1,
+                                );
+                                let (hrect, _) =
+                                    ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                                heart.paint(ui, hrect.center() - heart.size() / 2.0, palette.text);
+                                widgets::rich_text(ui, &label, theme::medium(12.5), palette.text);
+                            });
+                        })
+                        .response
+                        .interact(Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(tooltip);
+                    if resp.clicked() {
+                        app.status_viewers_open = !app.status_viewers_open;
+                    }
+                }
                 if can_reshare {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if reshare_circle_button(ui, &palette, locale).clicked() {
@@ -606,94 +730,6 @@ fn viewer(app: &mut App, ui: &mut egui::Ui, sender: &str) {
                                 id: status.id.clone(),
                             });
                         }
-                        if !own_likes.is_empty() {
-                            ui.vertical_centered(|ui| {
-                                let tooltip = own_likes
-                                    .iter()
-                                    .map(|(_, name, emoji)| format!("{emoji} {name}"))
-                                    .collect::<Vec<_>>()
-                                    .join("\n");
-                                let label =
-                                    format!("{} {}", own_likes.len(), gettext(locale, "reactions"));
-                                let resp = Frame::new()
-                                    .fill(palette.surface)
-                                    .stroke(egui::Stroke::new(1.0, palette.outline))
-                                    .corner_radius(egui::CornerRadius::same(14))
-                                    .inner_margin(Margin::symmetric(12, 4))
-                                    .show(ui, |ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.spacing_mut().item_spacing.x = 6.0;
-                                            let heart = widgets::line(
-                                                ui,
-                                                "💚",
-                                                theme::regular(15.0),
-                                                palette.text,
-                                                24.0,
-                                                1,
-                                            );
-                                            let (hrect, _) = ui.allocate_exact_size(
-                                                vec2(18.0, 18.0),
-                                                Sense::hover(),
-                                            );
-                                            heart.paint(
-                                                ui,
-                                                hrect.center() - heart.size() / 2.0,
-                                                palette.text,
-                                            );
-                                            widgets::rich_text(
-                                                ui,
-                                                &label,
-                                                theme::medium(12.5),
-                                                palette.text,
-                                            );
-                                        });
-                                    })
-                                    .response;
-                                resp.on_hover_text(tooltip);
-                            });
-                        }
-                    });
-                } else {
-                    ui.vertical_centered(|ui| {
-                        let tooltip = own_likes
-                            .iter()
-                            .map(|(_, name, emoji)| format!("{emoji} {name}"))
-                            .collect::<Vec<_>>()
-                            .join("\n");
-                        let label = format!("{} {}", own_likes.len(), gettext(locale, "reactions"));
-                        let resp = Frame::new()
-                            .fill(palette.surface)
-                            .stroke(egui::Stroke::new(1.0, palette.outline))
-                            .corner_radius(egui::CornerRadius::same(14))
-                            .inner_margin(Margin::symmetric(12, 4))
-                            .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 6.0;
-                                    let heart = widgets::line(
-                                        ui,
-                                        "💚",
-                                        theme::regular(15.0),
-                                        palette.text,
-                                        24.0,
-                                        1,
-                                    );
-                                    let (hrect, _) =
-                                        ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-                                    heart.paint(
-                                        ui,
-                                        hrect.center() - heart.size() / 2.0,
-                                        palette.text,
-                                    );
-                                    widgets::rich_text(
-                                        ui,
-                                        &label,
-                                        theme::medium(12.5),
-                                        palette.text,
-                                    );
-                                });
-                            })
-                            .response;
-                        resp.on_hover_text(tooltip);
                     });
                 }
             });
@@ -718,6 +754,205 @@ const ARROW: f32 = 36.0;
 /// Official WhatsApp Status quick reaction emojis (sent as quoted status DM replies)
 /// plus the dedicated Status Like heart (`💚`, sent to `status@broadcast`).
 const STATUS_QUICK_EMOJIS: [&str; 8] = ["😍", "😂", "😮", "😢", "🙏", "👏", "🎉", "💯"];
+
+/// Expandable overlay sheet over the bottom of `card` listing who viewed this status,
+/// how many times each person viewed it, who liked it, and (optionally) delivered-only
+/// contacts whose read receipts are turned off.
+fn status_viewers_sheet(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    card: Rect,
+    confirmed: &[crate::model::StatusViewer],
+    delivered_only: &[crate::model::StatusViewer],
+    likes: &[(String, String, String)],
+) {
+    let palette = app.palette;
+    let locale = app.locale;
+    let sheet_w = (card.width() - 24.0).clamp(240.0, 440.0);
+    let sheet_h = (card.height() * 0.62).clamp(180.0, 340.0);
+    let sheet_rect = Rect::from_min_size(
+        pos2(
+            card.center().x - sheet_w * 0.5,
+            card.bottom() - sheet_h - 8.0,
+        ),
+        vec2(sheet_w, sheet_h),
+    );
+    let mut close_sheet = false;
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(sheet_rect)
+            .layout(Layout::top_down(Align::Min)),
+    );
+    Frame::new()
+        .fill(palette.overlay)
+        .stroke(egui::Stroke::new(1.0, palette.outline))
+        .corner_radius(egui::CornerRadius::same(14))
+        .inner_margin(Margin::same(12))
+        .shadow(palette.modal_shadow())
+        .show(&mut child, |ui| {
+            ui.set_width((sheet_w - 24.0).max(160.0));
+            ui.set_max_height((sheet_h - 24.0).max(120.0));
+            ui.horizontal(|ui| {
+                theme::icon(ui, Icon::Eye, 16.0, palette.accent);
+                let title = format!("{} ({})", gettext(locale, "Viewed by"), confirmed.len());
+                theme::text(ui, title, theme::semibold(14.0), palette.text);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if theme::icon_button(
+                        ui,
+                        Icon::X,
+                        16.0,
+                        palette.secondary,
+                        palette.text,
+                        gettext(locale, "Close").as_ref(),
+                    )
+                    .clicked()
+                    {
+                        close_sheet = true;
+                    }
+                });
+            });
+            ui.add_space(4.0);
+            ui.separator();
+            ui.add_space(4.0);
+
+            egui::ScrollArea::vertical()
+                .id_salt("status-viewers-scroll")
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    if confirmed.is_empty() && delivered_only.is_empty() && likes.is_empty() {
+                        ui.add_space(12.0);
+                        theme::paragraph(
+                            ui,
+                            gettext(locale, "No viewers recorded yet."),
+                            theme::regular(13.0),
+                            palette.secondary,
+                        );
+                        return;
+                    }
+                    for viewer in confirmed {
+                        let reaction = likes
+                            .iter()
+                            .find(|(who, _, _)| who == &viewer.id)
+                            .map(|(_, _, e)| e.as_str());
+                        let picture = app.avatar(&viewer.id);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            widgets::avatar(
+                                ui,
+                                &palette,
+                                &viewer.name,
+                                &viewer.id,
+                                28.0,
+                                picture.as_deref(),
+                            );
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 1.0;
+                                theme::text(ui, &viewer.name, theme::medium(13.0), palette.text);
+                                if let Some(ts) = viewer.last_viewed_at {
+                                    theme::text(
+                                        ui,
+                                        crate::util::chat_stamp(locale, ts),
+                                        theme::regular(11.0),
+                                        palette.secondary,
+                                    );
+                                }
+                            });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                if let Some(emoji) = reaction {
+                                    let line = widgets::line(
+                                        ui,
+                                        emoji,
+                                        theme::regular(15.0),
+                                        palette.text,
+                                        24.0,
+                                        1,
+                                    );
+                                    let (r, _) =
+                                        ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+                                    line.paint(ui, r.center() - line.size() * 0.5, palette.text);
+                                }
+                                Frame::new()
+                                    .fill(palette.accent.gamma_multiply(0.16))
+                                    .corner_radius(egui::CornerRadius::same(8))
+                                    .inner_margin(Margin::symmetric(6, 2))
+                                    .show(ui, |ui| {
+                                        theme::text(
+                                            ui,
+                                            format!("×{}", viewer.view_count),
+                                            theme::semibold(11.0),
+                                            palette.accent,
+                                        );
+                                    });
+                            });
+                        });
+                        ui.add_space(6.0);
+                    }
+                    if !delivered_only.is_empty() {
+                        ui.add_space(4.0);
+                        ui.separator();
+                        ui.add_space(4.0);
+                        let sub = format!(
+                            "{} ({})",
+                            gettext(locale, "Delivered · Read receipts hidden"),
+                            delivered_only.len()
+                        );
+                        theme::text(ui, sub, theme::semibold(11.5), palette.secondary);
+                        ui.add_space(4.0);
+                        for viewer in delivered_only {
+                            let picture = app.avatar(&viewer.id);
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 8.0;
+                                widgets::avatar(
+                                    ui,
+                                    &palette,
+                                    &viewer.name,
+                                    &viewer.id,
+                                    26.0,
+                                    picture.as_deref(),
+                                );
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 1.0;
+                                    theme::text(
+                                        ui,
+                                        &viewer.name,
+                                        theme::regular(12.5),
+                                        palette.text,
+                                    );
+                                    if let Some(ts) = viewer.delivered_at {
+                                        theme::text(
+                                            ui,
+                                            crate::util::chat_stamp(locale, ts),
+                                            theme::regular(10.5),
+                                            palette.dim,
+                                        );
+                                    }
+                                });
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    Frame::new()
+                                        .fill(palette.surface)
+                                        .stroke(egui::Stroke::new(1.0, palette.outline))
+                                        .corner_radius(egui::CornerRadius::same(8))
+                                        .inner_margin(Margin::symmetric(6, 2))
+                                        .show(ui, |ui| {
+                                            theme::text(
+                                                ui,
+                                                gettext(locale, "Delivered"),
+                                                theme::regular(10.5),
+                                                palette.secondary,
+                                            );
+                                        });
+                                });
+                            });
+                            ui.add_space(5.0);
+                        }
+                    }
+                });
+        });
+    if close_sheet {
+        app.status_viewers_open = false;
+    }
+}
 
 /// Official WhatsApp-style Status reaction pill + reply input + Reshare & Like circle buttons.
 fn status_reply_bar(

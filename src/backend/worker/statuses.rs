@@ -117,6 +117,39 @@ impl Worker {
         }
         let statuses = self.archive.statuses().unwrap_or_default();
         self.emit(Event::Statuses(statuses));
+        self.emit_status_views();
+    }
+
+    /// Emits all recorded viewers (with repeat view counts and delivery info) for our statuses.
+    pub(super) fn emit_status_views(&self) {
+        let rows = match self.archive.status_views() {
+            Ok(rows) => rows,
+            Err(error) => {
+                log::warn!("could not load status views: {error}");
+                return;
+            }
+        };
+        let mut resolved = std::collections::HashMap::with_capacity(rows.len());
+        for (status_id, viewers) in rows {
+            let mapped = viewers
+                .into_iter()
+                .map(|row| {
+                    let canonical = self.canonical_str(&row.viewer);
+                    let name = self.name_for(&canonical).unwrap_or_else(|| {
+                        canonical.split('@').next().unwrap_or(&canonical).to_owned()
+                    });
+                    crate::model::StatusViewer {
+                        id: canonical,
+                        name,
+                        view_count: row.view_count,
+                        last_viewed_at: row.last_viewed_at,
+                        delivered_at: row.delivered_at,
+                    }
+                })
+                .collect();
+            resolved.insert(status_id, mapped);
+        }
+        self.emit(Event::StatusViews(resolved));
     }
 
     /// Files one incoming (or phone-sent) status post.

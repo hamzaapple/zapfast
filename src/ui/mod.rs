@@ -35,6 +35,7 @@ pub mod update;
 pub mod updates;
 mod viewfinder;
 mod voice_bar;
+pub mod whats_new;
 pub mod widgets;
 
 use egui::{Align2, CornerRadius, Frame, Margin, Stroke, vec2};
@@ -114,6 +115,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         announce(app, ctx);
         window_chrome(app, ui);
         return;
+    }
+    #[cfg(not(any(test, feature = "demo")))]
+    if app.dialog.is_none()
+        && !app.show_update
+        && app.settings.last_seen_whats_new.as_deref() != Some(env!("CARGO_PKG_VERSION"))
+    {
+        app.dialog = Some(crate::model::Dialog::WhatsNew);
     }
     let narrow = narrow(ctx);
     let list_only = narrow && list_pane_only(app);

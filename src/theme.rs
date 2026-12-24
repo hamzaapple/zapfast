@@ -30,6 +30,195 @@ pub fn presets() -> impl Iterator<Item = CustomTheme> {
     fastframe_theme::presets::themes::<Palette>()
 }
 
+/// Curated eye-friendly low-glare themes installed automatically into the user's
+/// `themes` folder so they appear right inside `Settings -> Appearance -> Theme`.
+const HAMZA_THEMES: &[(&str, &str)] = &[
+    (
+        "Warm Olive Night - By Hamza.json",
+        r##"{
+  "base": "dark",
+  "colors": {
+    "window": "#131815",
+    "panel": "#19201c",
+    "surface": "#222b26",
+    "surface_hover": "#2b3630",
+    "surface_active": "#34423a",
+    "outline": "#29342e",
+    "text": "#e4eae5",
+    "secondary": "#9eae9f",
+    "dim": "#839386",
+    "accent": "#6fb88a",
+    "accent_hover": "#85cca0",
+    "on_accent": "#101813",
+    "danger": "#e27d7d",
+    "warning": "#e3c57b",
+    "overlay": "#1d2621",
+    "chat": "#121714",
+    "bubble_in": "#212b25",
+    "bubble_out": "#1e3a2d",
+    "link": "#7cc6b2",
+    "read": "#7cc6b2"
+  }
+}"##,
+    ),
+    (
+        "Soft Espresso - By Hamza.json",
+        r##"{
+  "base": "dark",
+  "colors": {
+    "window": "#181513",
+    "panel": "#211d1a",
+    "surface": "#2b2622",
+    "surface_hover": "#36302b",
+    "surface_active": "#423b35",
+    "outline": "#352e29",
+    "text": "#ebe4da",
+    "secondary": "#b2a596",
+    "dim": "#948779",
+    "accent": "#82b88f",
+    "accent_hover": "#96ca9f",
+    "on_accent": "#181513",
+    "danger": "#e3817b",
+    "warning": "#e6c37a",
+    "overlay": "#26211e",
+    "chat": "#161311",
+    "bubble_in": "#292420",
+    "bubble_out": "#2b3c30",
+    "link": "#d6a972",
+    "read": "#82b88f"
+  }
+}"##,
+    ),
+    (
+        "Calm Slate - By Hamza.json",
+        r##"{
+  "base": "dark",
+  "colors": {
+    "window": "#161a21",
+    "panel": "#1d222b",
+    "surface": "#262d38",
+    "surface_hover": "#303846",
+    "surface_active": "#3a4454",
+    "outline": "#2e3643",
+    "text": "#dfe6ef",
+    "secondary": "#9aa6b8",
+    "dim": "#818ea1",
+    "accent": "#5eb8a6",
+    "accent_hover": "#74cbb9",
+    "on_accent": "#11171c",
+    "danger": "#e37e88",
+    "warning": "#e4c47d",
+    "overlay": "#212731",
+    "chat": "#14181f",
+    "bubble_in": "#242b36",
+    "bubble_out": "#1e373a",
+    "link": "#7db8e6",
+    "read": "#7db8e6"
+  }
+}"##,
+    ),
+    (
+        "Deep Forest - By Hamza.json",
+        r##"{
+  "base": "dark",
+  "colors": {
+    "window": "#101815",
+    "panel": "#15211c",
+    "surface": "#1e2d27",
+    "surface_hover": "#273a32",
+    "surface_active": "#30473d",
+    "outline": "#253830",
+    "text": "#e2ede7",
+    "secondary": "#9ab3a7",
+    "dim": "#7f998d",
+    "accent": "#52b788",
+    "accent_hover": "#6bc99c",
+    "on_accent": "#0d1612",
+    "danger": "#e37c82",
+    "warning": "#e3c57a",
+    "overlay": "#1a2822",
+    "chat": "#0f1714",
+    "bubble_in": "#1d2c26",
+    "bubble_out": "#183e2f",
+    "link": "#74c7b8",
+    "read": "#74c7b8"
+  }
+}"##,
+    ),
+    (
+        "Warm Paper - By Hamza.json",
+        r##"{
+  "base": "light",
+  "colors": {
+    "window": "#f4efe6",
+    "panel": "#ece5d8",
+    "surface": "#e4dccb",
+    "surface_hover": "#dad0bc",
+    "surface_active": "#cfc4ae",
+    "outline": "#d5ccb9",
+    "text": "#2a251f",
+    "secondary": "#5c5347",
+    "dim": "#6d6356",
+    "accent": "#2b7a5b",
+    "accent_hover": "#21654a",
+    "on_accent": "#faf7f0",
+    "danger": "#c4454d",
+    "warning": "#9a6b18",
+    "overlay": "#f6f1e8",
+    "chat": "#efe9dd",
+    "bubble_in": "#faf6ee",
+    "bubble_out": "#d5e8d9",
+    "link": "#236b8e",
+    "read": "#236b8e"
+  }
+}"##,
+    ),
+    (
+        "Soft Sage Light - By Hamza.json",
+        r##"{
+  "base": "light",
+  "colors": {
+    "window": "#ecf2ee",
+    "panel": "#e3ece6",
+    "surface": "#d9e4dd",
+    "surface_hover": "#cddad2",
+    "surface_active": "#c1d0c7",
+    "outline": "#cad6cf",
+    "text": "#1d2923",
+    "secondary": "#4c5f55",
+    "dim": "#5c6f65",
+    "accent": "#257862",
+    "accent_hover": "#1d6350",
+    "on_accent": "#f5faf7",
+    "danger": "#c64652",
+    "warning": "#946818",
+    "overlay": "#f1f6f3",
+    "chat": "#e8f0eb",
+    "bubble_in": "#f6faf7",
+    "bubble_out": "#cde6da",
+    "link": "#1f6f8b",
+    "read": "#1f6f8b"
+  }
+}"##,
+    ),
+];
+
+/// Ensures Hamza's curated eye-friendly custom themes exist in `themes_dir`.
+pub fn install_hamza_themes(themes_dir: &std::path::Path) {
+    if std::fs::create_dir_all(themes_dir).is_err() {
+        return;
+    }
+    for (filename, content) in HAMZA_THEMES {
+        let path = themes_dir.join(filename);
+        let needs_write = std::fs::read_to_string(&path)
+            .map(|existing| existing != *content)
+            .unwrap_or(true);
+        if needs_write {
+            let _ = std::fs::write(&path, content);
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Palette {
     pub dark: bool,
@@ -1309,11 +1498,12 @@ pub fn text(
     font: egui::FontId,
     color: Color32,
 ) -> Response {
-    ui.add(
-        egui::Label::new(egui::RichText::new(text).font(font).color(color))
-            .truncate()
-            .selectable(false),
-    )
+    let rich = fastframe_ui::bidi::label_text(
+        ui,
+        egui::RichText::new(text).font(font).color(color),
+        egui::TextWrapMode::Truncate,
+    );
+    ui.add(egui::Label::new(rich).truncate().selectable(false))
 }
 
 /// Selectable text label.
@@ -1323,7 +1513,12 @@ pub fn selectable_text(
     font: egui::FontId,
     color: Color32,
 ) -> Response {
-    ui.add(egui::Label::new(egui::RichText::new(text).font(font).color(color)).selectable(true))
+    let rich = fastframe_ui::bidi::label_text(
+        ui,
+        egui::RichText::new(text).font(font).color(color),
+        ui.wrap_mode(),
+    );
+    ui.add(egui::Label::new(rich).selectable(true))
 }
 
 /// Wrapping text label.
@@ -1333,11 +1528,12 @@ pub fn paragraph(
     font: egui::FontId,
     color: Color32,
 ) -> Response {
-    ui.add(
-        egui::Label::new(egui::RichText::new(text).font(font).color(color))
-            .wrap()
-            .selectable(false),
-    )
+    let rich = fastframe_ui::bidi::label_text(
+        ui,
+        egui::RichText::new(text).font(font).color(color),
+        egui::TextWrapMode::Wrap,
+    );
+    ui.add(egui::Label::new(rich).wrap().selectable(false))
 }
 
 /// Clickable single-line text with a hover underline.
@@ -1347,8 +1543,13 @@ pub fn link(
     font: egui::FontId,
     color: Color32,
 ) -> Response {
+    let rich = fastframe_ui::bidi::label_text(
+        ui,
+        egui::RichText::new(text).font(font).color(color),
+        egui::TextWrapMode::Truncate,
+    );
     let response = ui.add(
-        egui::Label::new(egui::RichText::new(text).font(font).color(color))
+        egui::Label::new(rich)
             .truncate()
             .selectable(false)
             .sense(Sense::click()),

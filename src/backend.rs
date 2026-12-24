@@ -659,6 +659,12 @@ pub enum Command {
     FetchStatusMedia {
         id: String,
     },
+    /// Requests recent chat history from the primary phone to recover a View-Once media payload.
+    FetchViewOnce {
+        chat: ChatId,
+        id: String,
+        timestamp: i64,
+    },
     /// Transcribes a downloaded voice message using free offline Whisper or optional Groq API.
     TranscribeVoice {
         chat: ChatId,
@@ -1871,6 +1877,8 @@ pub enum Event {
         id: String,
         result: Result<String, String>,
     },
+    /// Viewer & delivery receipts (with repeat view counts) for our own statuses.
+    StatusViews(std::collections::HashMap<String, Vec<crate::model::StatusViewer>>),
     /// One video frame for the call screen: our own preview, the peer's picture, or both.
     CallVideo {
         local: Option<Arc<egui::ColorImage>>,

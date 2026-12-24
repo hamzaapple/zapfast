@@ -16,6 +16,8 @@ pub enum Locale {
     #[default]
     #[serde(rename = "en")]
     English,
+    #[serde(rename = "ar")]
+    Arabic,
     #[serde(rename = "pt-BR")]
     PortugueseBrazil,
     #[serde(rename = "pt-PT")]
@@ -50,8 +52,9 @@ pub enum Locale {
 
 impl Locale {
     /// Every locale shown in the language picker, in a stable order.
-    pub const ALL: [Locale; 16] = [
+    pub const ALL: [Locale; 17] = [
         Self::English,
+        Self::Arabic,
         Self::PortugueseBrazil,
         Self::PortuguesePortugal,
         Self::German,
@@ -73,6 +76,7 @@ impl Locale {
     pub fn label(self) -> &'static str {
         match self {
             Self::English => "English",
+            Self::Arabic => "العربية",
             Self::PortugueseBrazil => "Português (Brasil)",
             Self::PortuguesePortugal => "Português (Portugal)",
             Self::German => "Deutsch",
@@ -108,6 +112,7 @@ impl Locale {
     fn from_tag(tag: &fastframe_i18n::LanguageTag) -> Option<Locale> {
         Some(match tag.language.as_str() {
             "en" => Self::English,
+            "ar" => Self::Arabic,
             "pt" => match tag.region.as_deref() {
                 Some("br") => Self::PortugueseBrazil,
                 _ => Self::PortuguesePortugal,
@@ -145,6 +150,7 @@ impl fastframe_i18n::Locale for Locale {
     /// source strings are already English.
     fn catalog(self) -> Option<&'static dyn fastframe_i18n::Translator> {
         match self {
+            Self::Arabic => Some(&ar::Translator),
             Self::PortugueseBrazil => Some(&pt_br::Translator),
             Self::PortuguesePortugal => Some(&pt_pt::Translator),
             Self::German => Some(&de::Translator),

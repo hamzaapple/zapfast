@@ -1596,6 +1596,8 @@ impl App {
         app.badge = Some(crate::notify::Badge::new(fastframe_desktop::desktop_entry(
             "zapfast",
         )));
+        #[cfg(not(test))]
+        crate::theme::install_hamza_themes(&app.dirs.config.join("themes"));
         app.custom_themes
             .enable_desktop_themes(crate::theme::DESKTOP_THEMES);
         app.load_custom_themes();
@@ -3297,6 +3299,7 @@ impl App {
         }
         self.window_dock = mode;
         self.dock_apply_pending = Some(mode);
+        #[cfg(not(target_os = "windows"))]
         match mode {
             WindowDockMode::Normal => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
@@ -4697,6 +4700,17 @@ impl App {
                 if !emoji.is_empty() {
                     entry.push((sender, display, emoji));
                 }
+            }
+            Event::StatusViews(mut views) => {
+                for list in views.values_mut() {
+                    for viewer in list.iter_mut() {
+                        let resolved = self.display_name(&viewer.id);
+                        if !resolved.is_empty() {
+                            viewer.name = resolved;
+                        }
+                    }
+                }
+                self.status_views = views;
             }
             Event::MessageFlags {
                 chat,
@@ -8886,15 +8900,18 @@ impl App {
             Action::CloseStatusViewer => {
                 self.status_viewer = None;
                 self.status_reply.clear();
+                self.status_viewers_open = false;
             }
             Action::NextStatus => {
                 let last = self.shown_run().map_or(0, |run| run.len() - 1);
                 self.status_index = (self.status_index + 1).min(last);
                 self.status_reply.clear();
+                self.status_viewers_open = false;
             }
             Action::PreviousStatus => {
                 self.status_index = self.status_index.saturating_sub(1);
                 self.status_reply.clear();
+                self.status_viewers_open = false;
             }
             Action::ComposeStatus => {
                 self.status_composing = !self.status_composing;
@@ -9180,6 +9197,27 @@ impl App {
                         groq_api_key,
                     });
                 }
+            }
+            Action::FetchViewOnce {
+                chat,
+                message,
+                timestamp,
+            } => {
+                self.backend.send(Command::FetchViewOnce {
+                    chat,
+                    id: message,
+                    timestamp,
+                });
+                let msg = crate::i18n::gettext(
+                    self.locale,
+                    "Requesting View-Once media from your phone…",
+                )
+                .into_owned();
+                self.toasts.push(Toast {
+                    message: msg,
+                    kind: ToastKind::Info,
+                    created: Instant::now(),
+                });
             }
             Action::NavigateBack => self.navigate_back(ctx),
             Action::NavigateForward => self.navigate_forward(ctx),
@@ -10955,6 +10993,10 @@ impl App {
                 self.dialog = Some(dialog);
             }
             Action::CloseDialog => {
+                if matches!(self.dialog, Some(Dialog::WhatsNew)) {
+                    self.settings.last_seen_whats_new = Some(env!("CARGO_PKG_VERSION").to_owned());
+                    self.mark_settings_dirty();
+                }
                 if matches!(self.dialog, Some(Dialog::ExportChat { .. }))
                     && self.chat_export.is_some()
                 {

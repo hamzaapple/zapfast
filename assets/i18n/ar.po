@@ -1,0 +1,3928 @@
+# Arabic translation of ZapFast.
+# Distributed under the same MIT license as ZapFast.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: ZapFast\n"
+"Report-Msgid-Bugs-To: https://github.com/hamzaapple/zapfast/issues\n"
+"POT-Creation-Date: 2026-12-24 12:50+0200\n"
+"PO-Revision-Date: 2026-12-24 12:50+0200\n"
+"Last-Translator: Hamza Mohsen\n"
+"Language-Team: Arabic\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+msgctxt "mention"
+msgid "all"
+msgstr "الكل"
+
+msgid "Enter a name for the group."
+msgstr "أدخل اسمًا للمجموعة."
+
+msgid "A group name can have at most {count} characters."
+msgstr "يمكن أن يحتوي اسم المجموعة على {count} من الأحرف كحد أقصى."
+
+msgid "Choose at least one person for the group."
+msgstr "اختر شخصًا واحدًا على الأقل للمجموعة."
+
+msgid "Connect to WhatsApp to create a group."
+msgstr "اتصل بـ WhatsApp لإنشاء مجموعة."
+
+msgid "WhatsApp did not answer in time. If the group does not appear shortly, try again."
+msgstr "لم يستجب WhatsApp في الوقت المحدد. إذا لم تظهر المجموعة قريبًا، فأعد المحاولة."
+
+msgid "WhatsApp does not allow this account to create groups right now."
+msgstr "لا يسمح WhatsApp لهذا الحساب بإنشاء مجموعات في الوقت الحالي."
+
+msgid "You have created too many groups recently. Try again later."
+msgstr "لقد أنشأت عددًا كبيرًا جدًا من المجموعات مؤخرًا. أعد المحاولة لاحقًا."
+
+msgid "WhatsApp did not accept this group's name or members."
+msgstr "لم يقبل WhatsApp اسم هذه المجموعة أو أعضاءها."
+
+msgid "Could not create the group. Try again."
+msgstr "تعذّر إنشاء المجموعة. أعد المحاولة."
+
+msgid "{names} could not be added to the group. Their privacy settings may not allow it."
+msgstr "تعذّرت إضافة {names} إلى المجموعة. قد لا تسمح إعدادات الخصوصية لديهم بذلك."
+
+msgid "All"
+msgstr "الكل"
+
+msgid "Unread"
+msgstr "غير مقروءة"
+
+msgid "Private"
+msgstr "خاصة"
+
+msgid "Favorites"
+msgstr "المفضلة"
+
+msgid "Groups"
+msgstr "المجموعات"
+
+msgid "Channels"
+msgstr "القنوات"
+
+msgid "Missed"
+msgstr "الفائتة"
+
+msgid "Photo"
+msgstr "صورة"
+
+msgid "Video"
+msgstr "فيديو"
+
+msgid "GIF"
+msgstr "GIF"
+
+msgid "Video message"
+msgstr "رسالة فيديو"
+
+msgid "Voice message"
+msgstr "رسالة صوتية"
+
+msgid "Audio"
+msgstr "مقطع صوتي"
+
+msgid "Document"
+msgstr "مستند"
+
+msgid "Sticker"
+msgstr "ملصق"
+
+msgid "Sticker pack"
+msgstr "حزمة ملصقات"
+
+msgid "Location"
+msgstr "موقع"
+
+msgid "Live location"
+msgstr "موقع مباشر"
+
+msgid "Live location ended"
+msgstr "انتهت مشاركة الموقع المباشر"
+
+msgid "Contact"
+msgstr "جهة اتصال"
+
+msgid "Poll"
+msgstr "استطلاع"
+
+msgid "This message was deleted"
+msgstr "تم حذف هذه الرسالة"
+
+msgid "Unsupported message"
+msgstr "رسالة غير مدعومة"
+
+msgid "View once photo"
+msgstr "صورة للعرض مرة واحدة"
+
+msgid "View once video"
+msgstr "فيديو للعرض مرة واحدة"
+
+msgid "View once voice message"
+msgstr "رسالة صوتية للعرض مرة واحدة"
+
+msgid "View once audio"
+msgstr "مقطع صوتي للعرض مرة واحدة"
+
+msgid "View once message"
+msgstr "رسالة للعرض مرة واحدة"
+
+msgid "Message on your phone"
+msgstr "رسالة على هاتفك"
+
+msgid "Missed voice call"
+msgstr "مكالمة صوتية فائتة"
+
+msgid "Missed video call"
+msgstr "مكالمة فيديو فائتة"
+
+msgid "Voice call"
+msgstr "مكالمة صوتية"
+
+msgid "Video call"
+msgstr "مكالمة فيديو"
+
+msgid "Disappearing messages"
+msgstr "الرسائل ذاتية الاختفاء"
+
+msgid "Yesterday"
+msgstr "أمس"
+
+msgid "Yesterday at {time}"
+msgstr "أمس الساعة {time}"
+
+msgid "{weekday} at {time}"
+msgstr "{weekday} الساعة {time}"
+
+msgid "{date} at {time}"
+msgstr "{date} الساعة {time}"
+
+msgid "Off"
+msgstr "إيقاف"
+
+msgid "24 hours"
+msgstr "24 ساعة"
+
+msgid "7 days"
+msgstr "7 أيام"
+
+msgid "90 days"
+msgstr "90 يومًا"
+
+msgid "{name} turned off disappearing messages"
+msgstr "أوقف {name} ميزة الرسائل ذاتية الاختفاء"
+
+msgid "{name} changed the disappearing messages setting to {duration}"
+msgstr "غيّر {name} إعداد الرسائل ذاتية الاختفاء إلى {duration}"
+
+msgid "last seen today at {time}"
+msgstr "آخر ظهور اليوم الساعة {time}"
+
+msgid "last seen yesterday at {time}"
+msgstr "آخر ظهور أمس الساعة {time}"
+
+msgid "last seen {weekday} at {time}"
+msgstr "آخر ظهور يوم {weekday} الساعة {time}"
+
+msgid "last seen {date}"
+msgstr "آخر ظهور في {date}"
+
+msgid "Today"
+msgstr "اليوم"
+
+msgid "Monday"
+msgstr "الإثنين"
+
+msgid "Tuesday"
+msgstr "الثلاثاء"
+
+msgid "Wednesday"
+msgstr "الأربعاء"
+
+msgid "Thursday"
+msgstr "الخميس"
+
+msgid "Friday"
+msgstr "الجمعة"
+
+msgid "Saturday"
+msgstr "السبت"
+
+msgid "Sunday"
+msgstr "الأحد"
+
+msgid "January"
+msgstr "يناير"
+
+msgid "February"
+msgstr "فبراير"
+
+msgid "March"
+msgstr "مارس"
+
+msgid "April"
+msgstr "أبريل"
+
+msgid "May"
+msgstr "مايو"
+
+msgid "June"
+msgstr "يونيو"
+
+msgid "July"
+msgstr "يوليو"
+
+msgid "August"
+msgstr "أغسطس"
+
+msgid "September"
+msgstr "سبتمبر"
+
+msgid "October"
+msgstr "أكتوبر"
+
+msgid "November"
+msgstr "نوفمبر"
+
+msgid "December"
+msgstr "ديسمبر"
+
+msgid "{seconds} s"
+msgstr "{seconds} ث"
+
+msgid "{minutes} min"
+msgstr "{minutes} د"
+
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} د {seconds} ث"
+
+msgid "{hours} h"
+msgstr "{hours} س"
+
+msgid "{hours} h {minutes} min"
+msgstr "{hours} س {minutes} د"
+
+msgid "Starred"
+msgstr "المميزة بنجمة"
+
+msgid "Back to the calls"
+msgstr "العودة إلى المكالمات"
+
+msgid "New call"
+msgstr "مكالمة جديدة"
+
+msgid "Search name or number"
+msgstr "ابحث بالاسم أو الرقم"
+
+msgid "Search"
+msgstr "بحث"
+
+msgid "No starred messages"
+msgstr "لا توجد رسائل مميزة بنجمة"
+
+msgid "Right-click a message and choose Star to keep it here."
+msgstr "انقر بزر الفأرة الأيمن على أي رسالة واختر «تمييز بنجمة» لحفظها هنا."
+
+msgid "No favorites yet"
+msgstr "لا توجد عناصر في المفضلة بعد"
+
+msgid "Locked chats"
+msgstr "الدردشات المقفلة"
+
+msgid "Message yourself"
+msgstr "مراسلة نفسك"
+
+msgid "{name} is recording audio…"
+msgstr "{name} يسجّل مقطعًا صوتيًا…"
+
+msgid "recording audio…"
+msgstr "يسجّل مقطعًا صوتيًا…"
+
+msgid "Draft:"
+msgstr "مسودة:"
+
+msgid "Remove from favorites"
+msgstr "إزالة من المفضلة"
+
+msgid "Add to favorites"
+msgstr "إضافة إلى المفضلة"
+
+msgid "Leave group"
+msgstr "مغادرة المجموعة"
+
+msgid "Leave channel"
+msgstr "مغادرة القناة"
+
+msgid "Clear chat"
+msgstr "مسح محتوى الدردشة"
+
+msgid "Delete chat"
+msgstr "حذف الدردشة"
+
+msgid "Mute"
+msgstr "كتم"
+
+msgid "Labels"
+msgstr "التصنيفات"
+
+msgid "Mark as read"
+msgstr "تحديد كمقروءة"
+
+msgid "Mark as unread"
+msgstr "تحديد كغير مقروءة"
+
+msgid "Unpin"
+msgstr "إلغاء التثبيت"
+
+msgid "Pin to top"
+msgstr "تثبيت في الأعلى"
+
+msgid "Unarchive"
+msgstr "إلغاء الأرشفة"
+
+msgid "Archive"
+msgstr "أرشفة"
+
+msgid "Unmute"
+msgstr "إلغاء الكتم"
+
+msgid "Unlock chat"
+msgstr "إلغاء قفل الدردشة"
+
+msgid "Lock chat"
+msgstr "قفل الدردشة"
+
+msgid "Copy number"
+msgstr "نسخ الرقم"
+
+msgid "Info"
+msgstr "معلومات"
+
+msgid "Default"
+msgstr "افتراضي"
+
+msgid "System sound"
+msgstr "صوت النظام"
+
+msgid "No sound"
+msgstr "بلا صوت"
+
+msgid "Custom"
+msgstr "مخصص"
+
+msgid "Choose a file…"
+msgstr "اختر ملفًا…"
+
+msgid "Notification sound"
+msgstr "صوت الإشعار"
+
+msgid "8 hours"
+msgstr "8 ساعات"
+
+msgid "1 week"
+msgstr "أسبوع واحد"
+
+msgid "Always"
+msgstr "دائمًا"
+
+msgid "Pinned message {index} of {count}: {text}"
+msgstr "الرسالة المثبتة {index} من {count}: {text}"
+
+msgid "Your chats appear on the left as they load."
+msgstr "تظهر دردشاتك على اليسار أثناء تحميلها."
+
+msgid "Select a chat on the left."
+msgstr "اختر دردشة من اليسار."
+
+msgid "Ctrl+K to search · ? for keyboard shortcuts"
+msgstr "Ctrl+K للبحث · ? لاختصارات لوحة المفاتيح"
+
+msgid "Select messages"
+msgstr "تحديد الرسائل"
+
+msgid "More"
+msgstr "المزيد"
+
+msgid "Export chat…"
+msgstr "تصدير الدردشة…"
+
+msgid "Close chat"
+msgstr "إغلاق الدردشة"
+
+msgid "Search messages"
+msgstr "البحث في الرسائل"
+
+msgid "Hang up"
+msgstr "إنهاء المكالمة"
+
+msgid "{names} and {last} are recording audio…"
+msgstr "{names} و{last} يسجّلون مقطعًا صوتيًا…"
+
+msgid "You blocked this contact"
+msgstr "لقد حظرت جهة الاتصال هذه"
+
+msgid "You left this channel"
+msgstr "لقد غادرت هذه القناة"
+
+msgid "Channels are read-only in ZapFast"
+msgstr "القنوات للقراءة فقط في ZapFast"
+
+msgid "You left this group"
+msgstr "لقد غادرت هذه المجموعة"
+
+msgid "Original group message unavailable"
+msgstr "رسالة المجموعة الأصلية غير متوفرة"
+
+msgid "Attach"
+msgstr "إرفاق"
+
+msgid "Type a message"
+msgstr "اكتب رسالة"
+
+msgid "Add a caption"
+msgstr "إضافة شرح"
+
+msgid "Bold"
+msgstr "عريض"
+
+msgid "Italic"
+msgstr "مائل"
+
+msgid "Strikethrough"
+msgstr "يتوسطه خط"
+
+msgid "Monospace"
+msgstr "أحادي المسافة"
+
+msgid "Enter sends · Shift+Enter for a new line · *bold* _italic_ ~strike~ · Ctrl+V pastes a picture"
+msgstr "Enter للإرسال · Shift+Enter لسطر جديد · *عريض* _مائل_ ~مشطوب~ · Ctrl+V للصق صورة"
+
+msgid "Ctrl+Enter sends · *bold* _italic_ ~strike~ · Ctrl+V pastes a picture"
+msgstr "Ctrl+Enter للإرسال · *عريض* _مائل_ ~مشطوب~ · Ctrl+V للصق صورة"
+
+msgid "Hide shortcut hints (bring them back from Keyboard shortcuts)"
+msgstr "إخفاء تلميحات الاختصارات (يمكنك إعادتها من «اختصارات لوحة المفاتيح»)"
+
+msgid "All shortcuts ({})"
+msgstr "جميع الاختصارات ({})"
+
+msgid "Send files"
+msgstr "إرسال ملفات"
+
+msgid "Send as document"
+msgstr "إرسال كمستند"
+
+msgid "Send location"
+msgstr "إرسال موقع"
+
+msgid "Create poll"
+msgstr "إنشاء استطلاع"
+
+msgid "Voice message ({duration}) not sent"
+msgstr "لم يتم إرسال الرسالة الصوتية ({duration})"
+
+msgid "Discard voice message"
+msgstr "تجاهل الرسالة الصوتية"
+
+msgid "Cancel sending {name}"
+msgstr "إلغاء إرسال {name}"
+
+msgid "Sending {name}"
+msgstr "جارٍ إرسال {name}"
+
+msgid "{time} left"
+msgstr "متبقي {time}"
+
+msgid "Loading preview…"
+msgstr "جارٍ تحميل المعاينة…"
+
+msgid "Remove link preview"
+msgstr "إزالة معاينة الرابط"
+
+msgid "You pinned a message"
+msgstr "قمت بتثبيت رسالة"
+
+msgid "A message was pinned"
+msgstr "تم تثبيت رسالة"
+
+msgid "{} pinned a message"
+msgstr "قام {} بتثبيت رسالة"
+
+msgid "{} unread message"
+msgid_plural "{} unread messages"
+msgstr[0] "{} رسالة غير مقروءة"
+msgstr[1] "{} رسالة غير مقروءة"
+msgstr[2] "{} رسالة غير مقروءة"
+msgstr[3] "{} رسائل غير مقروءة"
+msgstr[4] "{} رسالة غير مقروءة"
+msgstr[5] "{} رسالة غير مقروءة"
+
+msgid "You"
+msgstr "أنت"
+
+msgid "Select message from {sender}, {time}: {summary}"
+msgstr "تحديد رسالة من {sender}، {time}: {summary}"
+
+msgid "React"
+msgstr "تفاعل"
+
+msgid "Reply"
+msgstr "رد"
+
+msgid "Forward"
+msgstr "تحويل"
+
+msgid "Group calls happen on the phone"
+msgstr "تُجرى المكالمات الجماعية على الهاتف"
+
+msgid "Message info"
+msgstr "معلومات الرسالة"
+
+msgid "Remove reaction"
+msgstr "إزالة التفاعل"
+
+msgid "Reply privately"
+msgstr "رد بشكل خاص"
+
+msgid "Star"
+msgstr "تمييز بنجمة"
+
+msgid "Unstar"
+msgstr "إلغاء التمييز بنجمة"
+
+msgid "Pin message"
+msgstr "تثبيت الرسالة"
+
+msgid "Unpin message"
+msgstr "إلغاء تثبيت الرسالة"
+
+msgid "Open in the viewer"
+msgstr "فتح في العارض"
+
+msgid "Select"
+msgstr "تحديد"
+
+msgid "Copy text"
+msgstr "نسخ النص"
+
+msgid "Edit"
+msgstr "تعديل"
+
+msgid "Delete for everyone"
+msgstr "الحذف لدى الجميع"
+
+msgid "Delete for me"
+msgstr "الحذف لدي"
+
+msgid "Open in system player"
+msgstr "فتح في مشغّل النظام"
+
+msgid "Open file"
+msgstr "فتح الملف"
+
+msgid "Copy image"
+msgstr "نسخ الصورة"
+
+msgid "Save as…"
+msgstr "حفظ باسم…"
+
+msgid "Show in folder"
+msgstr "إظهار في المجلد"
+
+msgid "Downloading…"
+msgstr "جارٍ التنزيل…"
+
+msgid "Download"
+msgstr "تنزيل"
+
+msgid "Reload earlier messages"
+msgstr "إعادة تحميل الرسائل السابقة"
+
+msgid "Copy message ID"
+msgstr "نسخ ID الرسالة"
+
+msgid "Remove your reaction"
+msgstr "إزالة تفاعلك"
+
+msgid "React with any emoji"
+msgstr "تفاعل بأي رمز تعبيري"
+
+msgid "{option}, unavailable: {reason}"
+msgstr "{option}، غير متوفر: {reason}"
+
+msgid "Card {number}: {button}"
+msgstr "البطاقة {number}: {button}"
+
+msgid "Go to replied message"
+msgstr "الانتقال إلى الرسالة التي تم الرد عليها"
+
+msgid "Info about {name}"
+msgstr "معلومات عن {name}"
+
+msgid "Only messages you sent"
+msgstr "الرسائل التي أرسلتها فقط"
+
+msgid "The time limit has passed"
+msgstr "انتهت المهلة الزمنية"
+
+msgid "Updated {time}"
+msgstr "تم التحديث {time}"
+
+msgid "Open WhatsApp on your phone to follow it."
+msgstr "افتح WhatsApp على هاتفك لمتابعتها."
+
+msgid "Chat"
+msgstr "دردشة"
+
+msgid "Add"
+msgstr "إضافة"
+
+msgid "{} sticker"
+msgid_plural "{} stickers"
+msgstr[0] "{} ملصق"
+msgstr[1] "{} ملصق"
+msgstr[2] "{} ملصق"
+msgstr[3] "{} ملصقات"
+msgstr[4] "{} ملصقًا"
+msgstr[5] "{} ملصق"
+
+msgid "View stickers"
+msgstr "عرض الملصقات"
+
+msgid "View once photo. For your privacy, it opens only on your phone."
+msgstr "صورة للعرض مرة واحدة. حفاظًا على خصوصيتك، لا تُفتح إلا على هاتفك."
+
+msgid "View once video. For your privacy, it opens only on your phone."
+msgstr "فيديو للعرض مرة واحدة. حفاظًا على خصوصيتك، لا يُفتح إلا على هاتفك."
+
+msgid "View once voice message. For your privacy, it opens only on your phone."
+msgstr "رسالة صوتية للعرض مرة واحدة. حفاظًا على خصوصيتك، لا تُفتح إلا على هاتفك."
+
+msgid "View once audio. For your privacy, it opens only on your phone."
+msgstr "مقطع صوتي للعرض مرة واحدة. حفاظًا على خصوصيتك، لا يُفتح إلا على هاتفك."
+
+msgid "View once message. For your privacy, it opens only on your phone."
+msgstr "رسالة للعرض مرة واحدة. حفاظًا على خصوصيتك، لا تُفتح إلا على هاتفك."
+
+msgid "This message can only be seen on your phone."
+msgstr "لا يمكن عرض هذه الرسالة إلا على هاتفك."
+
+msgid "Save all…"
+msgstr "حفظ الكل…"
+
+msgid "Download failed. Click to retry."
+msgstr "فشل التنزيل. انقر لإعادة المحاولة."
+
+msgid "Sending reply…"
+msgstr "جارٍ إرسال الرد…"
+
+msgid "Connect to WhatsApp to reply"
+msgstr "اتصل بـ WhatsApp للرد"
+
+msgid "This conversation is read-only"
+msgstr "هذه المحادثة للقراءة فقط"
+
+msgid "Reply options are for the recipient"
+msgstr "خيارات الرد مخصصة للمستلم"
+
+msgid "Open this option in WhatsApp Web or on your phone"
+msgstr "افتح هذا الخيار في WhatsApp Web أو على هاتفك"
+
+msgid "Send reply: {label}"
+msgstr "إرسال رد: {label}"
+
+msgid "Copy code"
+msgstr "نسخ الرمز"
+
+msgid "Message"
+msgstr "رسالة"
+
+msgid "Open in a map"
+msgstr "فتح في الخريطة"
+
+msgid "Pause"
+msgstr "إيقاف مؤقت"
+
+msgid "Play"
+msgstr "تشغيل"
+
+msgid "Back to the message (Esc)"
+msgstr "العودة إلى الرسالة (Esc)"
+
+msgid "Fill the window"
+msgstr "ملء النافذة"
+
+msgid "Cancel selection"
+msgstr "إلغاء التحديد"
+
+msgid "{count} selected"
+msgid_plural "{count} selected"
+msgstr[0] "تم تحديد {count}"
+msgstr[1] "تم تحديد {count}"
+msgstr[2] "تم تحديد {count}"
+msgstr[3] "تم تحديد {count}"
+msgstr[4] "تم تحديد {count}"
+msgstr[5] "تم تحديد {count}"
+
+msgid "Forward…"
+msgstr "تحويل…"
+
+msgid "Delete…"
+msgstr "حذف…"
+
+msgid "View once"
+msgstr "العرض مرة واحدة"
+
+msgid "The recipient can open this photo only once, on their phone."
+msgstr "يمكن للمستلم فتح هذه الصورة مرة واحدة فقط، على هاتفه."
+
+msgid "Choose an option"
+msgstr "اختر خيارًا"
+
+msgid "Close"
+msgstr "إغلاق"
+
+msgid "This list is no longer available."
+msgstr "لم تعد هذه القائمة متوفرة."
+
+msgid "This list can no longer receive replies."
+msgstr "لم تعد هذه القائمة تستقبل ردودًا."
+
+msgid "Set up locked chats"
+msgstr "إعداد الدردشات المقفلة"
+
+msgid "Choose a local code to open the Locked tab. It is separate from your phone's code. This hides chats in ZapFast, it does not add another encryption layer."
+msgstr "اختر رمزًا محليًا لفتح علامة تبويب «المقفلة». وهو منفصل عن رمز هاتفك. يؤدي هذا إلى إخفاء الدردشات في ZapFast، ولا يضيف طبقة تشفير إضافية."
+
+msgid "Enter your local ZapFast code. Leaving the Locked tab or closing the window locks it again."
+msgstr "أدخل رمز ZapFast المحلي الخاص بك. تؤدي مغادرة علامة تبويب «المقفلة» أو إغلاق النافذة إلى قفلها مجددًا."
+
+msgid "Local code"
+msgstr "الرمز المحلي"
+
+msgid "Confirm code"
+msgstr "تأكيد الرمز"
+
+msgid "That code did not match. Try again."
+msgstr "الرمز غير متطابق. أعد المحاولة."
+
+msgid "Set code and open"
+msgstr "تعيين الرمز والفتح"
+
+msgid "Open locked chats"
+msgstr "فتح الدردشات المقفلة"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Lock this chat?"
+msgstr "قفل هذه الدردشة؟"
+
+msgid "This moves the chat to the Locked tab, hiding it from the normal chat list, search, unread badges, and notifications. The lock status also syncs to your phone. Open Locked with a separate local ZapFast code to read it."
+msgstr "يؤدي هذا إلى نقل الدردشة إلى علامة تبويب «المقفلة»، وإخفائها من قائمة الدردشات العادية والبحث وشارات الرسائل غير المقروءة والإشعارات. كما تتم مزامنة حالة القفل مع هاتفك. افتح «المقفلة» باستخدام رمز ZapFast محلي منفصل لقراءتها."
+
+msgid "New chat"
+msgstr "دردشة جديدة"
+
+msgid "Search contacts"
+msgstr "البحث في جهات الاتصال"
+
+msgid "New group"
+msgstr "مجموعة جديدة"
+
+msgid "Add contact"
+msgstr "إضافة جهة اتصال"
+
+msgid "No matching contacts"
+msgstr "لا توجد جهات اتصال مطابقة"
+
+msgid "Forward message"
+msgstr "تحويل الرسالة"
+
+msgid "Forward {count} message"
+msgid_plural "Forward {count} messages"
+msgstr[0] "تحويل {count} رسالة"
+msgstr[1] "تحويل {count} رسالة"
+msgstr[2] "تحويل {count} رسالة"
+msgstr[3] "تحويل {count} رسائل"
+msgstr[4] "تحويل {count} رسالة"
+msgstr[5] "تحويل {count} رسالة"
+
+msgid "Forward to these chats?"
+msgstr "هل تريد التحويل إلى هذه الدردشات؟"
+
+msgid "Back"
+msgstr "رجوع"
+
+msgid "Review recipients"
+msgstr "مراجعة المستلمين"
+
+msgid "{count} recipient selected"
+msgid_plural "{count} recipients selected"
+msgstr[0] "تم تحديد {count} مستلم"
+msgstr[1] "تم تحديد {count} مستلم"
+msgstr[2] "تم تحديد {count} مستلم"
+msgstr[3] "تم تحديد {count} مستلمين"
+msgstr[4] "تم تحديد {count} مستلمًا"
+msgstr[5] "تم تحديد {count} مستلم"
+
+msgid "Messages forwarded many times can be sent to one chat at a time"
+msgstr "لا يمكن إرسال الرسائل المحوّلة مرات عديدة إلا إلى دردشة واحدة في كل مرة"
+
+msgid "You can forward to up to {count} chat"
+msgid_plural "You can forward to up to {count} chats"
+msgstr[0] "يمكنك التحويل إلى {count} دردشة كحد أقصى"
+msgstr[1] "يمكنك التحويل إلى {count} دردشة كحد أقصى"
+msgstr[2] "يمكنك التحويل إلى {count} دردشة كحد أقصى"
+msgstr[3] "يمكنك التحويل إلى {count} دردشات كحد أقصى"
+msgstr[4] "يمكنك التحويل إلى {count} دردشة كحد أقصى"
+msgstr[5] "يمكنك التحويل إلى {count} دردشة كحد أقصى"
+
+msgid "Keyboard shortcuts"
+msgstr "اختصارات لوحة المفاتيح"
+
+msgid "Show shortcut hints under the message box"
+msgstr "إظهار تلميحات الاختصارات أسفل مربع الرسالة"
+
+msgid "About"
+msgstr "حول"
+
+msgid "Version {version}"
+msgstr "الإصدار {version}"
+
+msgid "A native WhatsApp client written in Rust with egui. It connects through whatsapp-rust. Messages are end-to-end encrypted on this device."
+msgstr "عميل WhatsApp أصلي مكتوب بلغة Rust باستخدام egui، ويتصل عبر whatsapp-rust. الرسائل مشفّرة تمامًا بين الطرفين على هذا الجهاز."
+
+msgid "This is an unofficial client. Using it may be against WhatsApp's terms of service and could get an account suspended."
+msgstr "هذا عميل غير رسمي. قد يخالف استخدامه شروط خدمة WhatsApp وقد يؤدي إلى تعليق الحساب."
+
+msgid "Source code"
+msgstr "الشيفرة المصدرية"
+
+msgid "{count} selected message"
+msgid_plural "{count} selected messages"
+msgstr[0] "{count} رسالة محددة"
+msgstr[1] "{count} رسالة محددة"
+msgstr[2] "{count} رسالة محددة"
+msgstr[3] "{count} رسائل محددة"
+msgstr[4] "{count} رسالة محددة"
+msgstr[5] "{count} رسالة محددة"
+
+msgid "this chat"
+msgstr "هذه الدردشة"
+
+msgid "This deletes your chat with {name}, including all messages, on this computer and on your phone. It cannot be undone."
+msgstr "يؤدي هذا إلى حذف دردشتك مع {name}، بما في ذلك جميع الرسائل، على هذا الكمبيوتر وعلى هاتفك. لا يمكن التراجع عن هذا الإجراء."
+
+msgid "Delete chat?"
+msgstr "حذف الدردشة؟"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "This clears every message in your chat with {name}, including downloaded media, on this computer and on your phone. The chat itself stays. It cannot be undone."
+msgstr "يؤدي هذا إلى مسح جميع الرسائل في دردشتك مع {name}، بما في ذلك الوسائط المنزّلة، على هذا الكمبيوتر وعلى هاتفك. ستبقى الدردشة نفسها. لا يمكن التراجع عن هذا الإجراء."
+
+msgid "Clear chat?"
+msgstr "مسح محتوى الدردشة؟"
+
+msgid "Group invite"
+msgstr "دعوة إلى مجموعة"
+
+msgid "Looking up the group…"
+msgstr "جارٍ البحث عن المجموعة…"
+
+msgid "{} member"
+msgid_plural "{} members"
+msgstr[0] "{} عضو"
+msgstr[1] "{} عضو"
+msgstr[2] "{} عضو"
+msgstr[3] "{} أعضاء"
+msgstr[4] "{} عضوًا"
+msgstr[5] "{} عضو"
+
+msgid "An admin must approve your request before you join."
+msgstr "يجب أن يوافق أحد المشرفين على طلبك قبل الانضمام."
+
+msgid "Open chat"
+msgstr "فتح الدردشة"
+
+msgid "Request to join"
+msgstr "طلب الانضمام"
+
+msgid "Join group"
+msgstr "الانضمام إلى المجموعة"
+
+msgid "Joining…"
+msgstr "جارٍ الانضمام…"
+
+msgid "Downloading the pack…"
+msgstr "جارٍ تنزيل الحزمة…"
+
+msgid "Add to my stickers"
+msgstr "إضافة إلى ملصقاتي"
+
+msgid "Make a sticker"
+msgstr "إنشاء ملصق"
+
+msgid "Size"
+msgstr "الحجم"
+
+msgid "Keep the transparent background"
+msgstr "الاحتفاظ بالخلفية الشفافة"
+
+msgid "Emojis that describe it, like 😂 or ❤️"
+msgstr "رموز تعبيرية تصفه، مثل 😂 أو ❤️"
+
+msgid "Send"
+msgstr "إرسال"
+
+msgid "Start over?"
+msgstr "البدء من جديد؟"
+
+msgid "ZapFast keeps your unreadable archive as a separate file, creates a new one, and asks you to link again. Linking again brings back recent history from your phone. Afterwards, remove the old ZapFast entry under Linked devices on your phone."
+msgstr "يحتفظ ZapFast بأرشيفك غير القابل للقراءة كملف منفصل، وينشئ أرشيفًا جديدًا، ويطلب منك الربط مرة أخرى. يؤدي الربط مجددًا إلى استرجاع السجل الحديث من هاتفك. بعد ذلك، أزل إدخال ZapFast القديم ضمن «الأجهزة المرتبطة» على هاتفك."
+
+msgid "If you can restore the original keyring instead, choose Cancel and Try again: nothing is lost that way."
+msgstr "إذا كان بإمكانك استعادة حلقة المفاتيح الأصلية بدلاً من ذلك، فاختر «إلغاء» ثم «إعادة المحاولة»: لن تفقد أي شيء بهذه الطريقة."
+
+msgid "Start over"
+msgstr "البدء من جديد"
+
+msgid "This removes the message from your phone and linked devices. Other people keep their copy. Connect to WhatsApp to delete it. This cannot be undone."
+msgstr "يؤدي هذا إلى إزالة الرسالة من هاتفك والأجهزة المرتبطة، بينما يحتفظ الآخرون بنسختهم. اتصل بـ WhatsApp لحذفها. لا يمكن التراجع عن هذا الإجراء."
+
+msgid "Everyone in this chat will see \"This message was deleted\" instead. It cannot be undone."
+msgstr "سيرى الجميع في هذه الدردشة \"تم حذف هذه الرسالة\" بدلاً منها. لا يمكن التراجع عن هذا الإجراء."
+
+msgid "This removes these messages from your phone and linked devices. Other people keep their copy. Connect to WhatsApp to delete them. This cannot be undone."
+msgstr "يؤدي هذا إلى إزالة هذه الرسائل من هاتفك والأجهزة المرتبطة، بينما يحتفظ الآخرون بنسختهم. اتصل بـ WhatsApp لحذفها. لا يمكن التراجع عن هذا الإجراء."
+
+msgid "Everyone in this chat will see \"This message was deleted\" in place of the selected message. This cannot be undone."
+msgid_plural "Everyone in this chat will see \"This message was deleted\" in place of the selected messages. This cannot be undone."
+msgstr[0] "سيرى الجميع في هذه الدردشة \"تم حذف هذه الرسالة\" مكان الرسائل المحددة. لا يمكن التراجع عن هذا الإجراء."
+msgstr[1] "سيرى الجميع في هذه الدردشة \"تم حذف هذه الرسالة\" مكان الرسالة المحددة. لا يمكن التراجع عن هذا الإجراء."
+msgstr[2] "سيرى الجميع في هذه الدردشة \"تم حذف هذه الرسالة\" مكان الرسالتين المحددتين. لا يمكن التراجع عن هذا الإجراء."
+msgstr[3] "سيرى الجميع في هذه الدردشة \"تم حذف هذه الرسالة\" مكان الرسائل المحددة. لا يمكن التراجع عن هذا الإجراء."
+msgstr[4] "سيرى الجميع في هذه الدردشة \"تم حذف هذه الرسالة\" مكان الرسائل المحددة. لا يمكن التراجع عن هذا الإجراء."
+msgstr[5] "سيرى الجميع في هذه الدردشة \"تم حذف هذه الرسالة\" مكان الرسائل المحددة. لا يمكن التراجع عن هذا الإجراء."
+
+msgid "Delete for everyone?"
+msgstr "الحذف لدى الجميع؟"
+
+msgid "Delete for me?"
+msgstr "الحذف لدي؟"
+
+msgid "This deletes \"{name}\" and its stickers from this computer. To use it again, import it again."
+msgstr "يؤدي هذا إلى حذف \"{name}\" وملصقاتها من هذا الكمبيوتر. لاستخدامها مجددًا، قم باستيرادها مرة أخرى."
+
+msgid "Remove sticker pack?"
+msgstr "إزالة حزمة الملصقات؟"
+
+msgid "Remove"
+msgstr "إزالة"
+
+msgid "Unlink this computer?"
+msgstr "إلغاء ربط هذا الكمبيوتر؟"
+
+msgid "This removes the device from WhatsApp and deletes the chats stored here. You can link again with a new code."
+msgstr "يؤدي هذا إلى إزالة الجهاز من WhatsApp وحذف الدردشات المخزّنة هنا. يمكنك الربط مجددًا باستخدام رمز جديد."
+
+msgid "Unlink"
+msgstr "إلغاء الربط"
+
+msgid "Clear the media cache?"
+msgstr "مسح ذاكرة التخزين المؤقت للوسائط؟"
+
+msgid "This deletes the photos, videos, stickers and files {account} downloaded to this computer. Messages stay, and attachments download again when you open them, while WhatsApp still has them."
+msgstr "يؤدي هذا إلى حذف الصور ومقاطع الفيديو والملصقات والملفات التي نزّلها {account} على هذا الكمبيوتر. ستبقى الرسائل، وسيُعاد تنزيل المرفقات عند فتحها ما دامت متوفرة لدى WhatsApp."
+
+msgid "Files in a download folder you chose are kept."
+msgstr "يتم الاحتفاظ بالملفات الموجودة في مجلد التنزيل الذي اخترته."
+
+msgid "Clear"
+msgstr "مسح"
+
+msgid "Remove this account?"
+msgstr "إزالة هذا الحساب؟"
+
+msgid "This unlinks the number on this computer and deletes its local chats. Other accounts stay."
+msgstr "يؤدي هذا إلى إلغاء ربط الرقم على هذا الكمبيوتر وحذف دردشاته المحلية. ستبقى الحسابات الأخرى."
+
+msgid "Reset the invite link?"
+msgstr "إعادة تعيين رابط الدعوة؟"
+
+msgid "The current link will stop working, and nobody can join with it any more. A new link replaces it."
+msgstr "سيتوقف الرابط الحالي عن العمل، ولن يتمكن أحد من الانضمام عبره بعد الآن. سيحل محله رابط جديد."
+
+msgid "Reset link"
+msgstr "إعادة تعيين الرابط"
+
+msgid "Remove from the group?"
+msgstr "الإزالة من المجموعة؟"
+
+msgid "{name} will no longer receive messages from {group}. You can add them again later."
+msgstr "لن يتلقى {name} رسائل من {group} بعد الآن. يمكنك إضافته مجددًا لاحقًا."
+
+msgid "Leave this channel?"
+msgstr "مغادرة هذه القناة؟"
+
+msgid "Leave this group?"
+msgstr "مغادرة هذه المجموعة؟"
+
+msgid "You will not receive new messages. The local history stays on this computer."
+msgstr "لن تتلقى رسائل جديدة. سيبقى السجل المحلي على هذا الكمبيوتر."
+
+msgid "Leave channel and archive"
+msgstr "مغادرة القناة وأرشفتها"
+
+msgid "Leave group and archive"
+msgstr "مغادرة المجموعة وأرشفتها"
+
+msgid "Link with a phone number"
+msgstr "الربط برقم هاتف"
+
+msgid "Enter the WhatsApp phone number with its country code. Do not include a plus sign or leading zero. You will get a code to enter on the phone."
+msgstr "أدخل رقم هاتف WhatsApp مع رمز الدولة، دون علامة الجمع أو صفر بادئ. ستحصل على رمز لإدخاله على الهاتف."
+
+msgid "Enter the whole number, starting with the country code"
+msgstr "أدخل الرقم كاملاً بدءًا برمز الدولة"
+
+msgid "Get a code"
+msgstr "الحصول على رمز"
+
+msgid "New contact"
+msgstr "جهة اتصال جديدة"
+
+msgid "Enter a phone number with its country code. Add a name to save the contact, or leave it blank to message the number without saving it. WhatsApp uses the first name as the display name."
+msgstr "أدخل رقم الهاتف مع رمز الدولة. أضف اسمًا لحفظ جهة الاتصال، أو اتركه فارغًا لمراسلة الرقم دون حفظه. يستخدم WhatsApp الاسم الأول كاسم عرض."
+
+msgid "First name"
+msgstr "الاسم الأول"
+
+msgid "Surname"
+msgstr "اسم العائلة"
+
+msgid "Also save to your phone's contacts"
+msgstr "حفظ أيضًا في جهات اتصال هاتفك"
+
+msgid "Checking the number…"
+msgstr "جارٍ التحقق من الرقم…"
+
+msgid "Enter a phone number with its country code, using only digits, spaces, hyphens and brackets"
+msgstr "أدخل رقم الهاتف مع رمز الدولة باستخدام الأرقام والمسافات والشرطات والأقواس فقط"
+
+msgid "Save contact"
+msgstr "حفظ جهة الاتصال"
+
+msgid "Paste a map link or coordinates"
+msgstr "الصق رابط خريطة أو إحداثيات"
+
+msgid "Short links only open online. Paste the full map link or the coordinates."
+msgstr "الروابط المختصرة لا تُفتح إلا عبر الإنترنت. الصق رابط الخريطة الكامل أو الإحداثيات."
+
+msgid "That is not a location."
+msgstr "هذا ليس موقعًا."
+
+msgid "Settings"
+msgstr "الإعدادات"
+
+msgid "No settings match “{query}”."
+msgstr "لا توجد إعدادات تطابق «{query}»."
+
+msgid "Search settings"
+msgstr "البحث في الإعدادات"
+
+msgid "Appearance"
+msgstr "المظهر"
+
+msgid "Follow system uses your Omarchy colours."
+msgstr "يستخدم خيار «اتباع النظام» ألوان Omarchy لديك."
+
+msgid "Theme"
+msgstr "السمة"
+
+msgid "Font"
+msgstr "الخط"
+
+msgid "System is your desktop's interface font. Inter looks the same on every computer."
+msgstr "«النظام» هو خط واجهة سطح المكتب لديك. ويظهر خط Inter بالشكل نفسه على كل كمبيوتر."
+
+msgid "Wallpaper"
+msgstr "الخلفية"
+
+msgid "Image"
+msgstr "صورة"
+
+msgid "Zoom"
+msgstr "التكبير/التصغير"
+
+msgid "Ctrl+Plus and Ctrl+Minus work anywhere, and Ctrl+0 resets it."
+msgstr "يعمل Ctrl+Plus وCtrl+Minus في أي مكان، ويعيده Ctrl+0 إلى الوضع الافتراضي."
+
+msgid "Larger"
+msgstr "أكبر"
+
+msgid "Smaller"
+msgstr "أصغر"
+
+msgid "Language"
+msgstr "اللغة"
+
+msgid "Custom title bar"
+msgstr "شريط عنوان مخصص"
+
+msgid "Draw ZapFast's own title bar and window buttons instead of the desktop's."
+msgstr "رسم شريط العنوان وأزرار النافذة الخاصة بـ ZapFast بدلاً من شريط سطح المكتب."
+
+msgid "Chats"
+msgstr "الدردشات"
+
+msgid "Enter sends"
+msgstr "مفتاح Enter للإرسال"
+
+msgid "When off, Ctrl+Enter sends."
+msgstr "عند الإيقاف، يُرسِل Ctrl+Enter الرسالة."
+
+msgid "Download files automatically"
+msgstr "تنزيل الملفات تلقائيًا"
+
+msgid "Files up to 64 MiB download as they come into view."
+msgstr "تُنزَّل الملفات التي يصل حجمها إلى 64 MiB عند ظهورها."
+
+msgid "Fetch older history"
+msgstr "جلب السجل الأقدم"
+
+msgid "Asks your phone in the background for older messages in the open, pinned and ten most recent chats."
+msgstr "يطلب من هاتفك في الخلفية الرسائل الأقدم في الدردشة المفتوحة والدردشات المثبّتة وأحدث عشر دردشات."
+
+msgid "Pause other media while recording or playing"
+msgstr "إيقاف الوسائط الأخرى مؤقتًا أثناء التسجيل أو التشغيل"
+
+msgid "Music and videos in other apps resume afterwards."
+msgstr "تستأنف الموسيقى ومقاطع الفيديو في التطبيقات الأخرى بعدها."
+
+msgid "Keep chats archived"
+msgstr "إبقاء الدردشات مؤرشفة"
+
+msgid "When off, a new message brings an archived chat back to the list."
+msgstr "عند الإيقاف، تعيد الرسالة الجديدة الدردشة المؤرشفة إلى القائمة."
+
+msgid "Locked chats code"
+msgstr "رمز الدردشات المقفلة"
+
+msgid "Opens the Locked tab on this computer. It hides chats, it does not encrypt them."
+msgstr "يفتح علامة التبويب «المقفلة» على هذا الكمبيوتر. وهو يُخفي الدردشات ولا يشفّرها."
+
+msgid "Secret code"
+msgstr "الرمز السري"
+
+msgid "Notifications"
+msgstr "الإشعارات"
+
+msgid "Desktop notifications"
+msgstr "إشعارات سطح المكتب"
+
+msgid "For chats you are not looking at. Muted chats stay quiet."
+msgstr "للدردشات التي لا تشاهدها حاليًا. تبقى الدردشات المكتومة صامتة."
+
+msgid "Show message content in notifications"
+msgstr "إظهار محتوى الرسالة في الإشعارات"
+
+msgid "When off, they say only “New message”."
+msgstr "عند الإيقاف، تعرض «رسالة جديدة» فقط."
+
+msgid "Limit repeat notifications"
+msgstr "تقليل الإشعارات المتكررة"
+
+msgid "After one notification, a chat stays quiet for 10 minutes. Opening the chat resets this. In groups, mentions and replies to you still notify."
+msgstr "بعد إشعار واحد، تبقى الدردشة صامتة لمدة 10 دقائق. يؤدي فتح الدردشة إلى إعادة ضبط ذلك. وفي المجموعات، تستمر الإشعارات عند الإشارة إليك أو الرد عليك."
+
+msgid "Play sounds for group messages"
+msgstr "تشغيل الأصوات لرسائل المجموعات"
+
+msgid "When off, only mentions and replies to you make a sound."
+msgstr "عند الإيقاف، لا يُصدر صوتًا سوى الإشارات والردود عليك."
+
+msgid "Privacy"
+msgstr "الخصوصية"
+
+msgid "Off for your account, so only groups get them."
+msgstr "متوقفة لحسابك، لذا تتلقاها المجموعات فقط."
+
+msgid "Let people see when you read their messages."
+msgstr "السماح للآخرين بمعرفة وقت قراءتك لرسائلهم."
+
+msgid "Send read receipts"
+msgstr "إرسال مؤشرات قراءة الرسائل"
+
+msgid "Show when you are typing"
+msgstr "إظهار حالتك أثناء الكتابة"
+
+msgid "Blocked contacts"
+msgstr "جهات الاتصال المحظورة"
+
+msgid "Manage"
+msgstr "إدارة"
+
+msgid "Could not load your account privacy. Trying again when ZapFast reconnects."
+msgstr "تعذّر تحميل إعدادات خصوصية حسابك. ستُعاد المحاولة عند إعادة اتصال ZapFast."
+
+msgid "Connect to WhatsApp to change your account privacy."
+msgstr "اتصل بـ WhatsApp لتغيير إعدادات خصوصية حسابك."
+
+msgid "Loading your account privacy…"
+msgstr "جارٍ تحميل إعدادات خصوصية حسابك…"
+
+msgid "Change who is excluded on your phone."
+msgstr "غيّر قائمة المستثنين من هاتفك."
+
+msgid "System"
+msgstr "النظام"
+
+msgid "Keep running when the window closes"
+msgstr "الاستمرار في العمل عند إغلاق النافذة"
+
+msgid "Quit from the tray or with Ctrl+Q."
+msgstr "أغلق التطبيق من شريط النظام أو باستخدام Ctrl+Q."
+
+msgid "Start at login"
+msgstr "التشغيل عند تسجيل الدخول"
+
+msgid "Starts in the tray, without a window."
+msgstr "يبدأ في شريط النظام دون فتح نافذة."
+
+msgid "Check for updates"
+msgstr "التحقق من وجود تحديثات"
+
+msgid "Asks GitHub once a day, sending only the ZapFast version."
+msgstr "يتحقق من GitHub مرة يوميًا، مع إرسال إصدار ZapFast فقط."
+
+msgid "Download updates automatically"
+msgstr "تنزيل التحديثات تلقائيًا"
+
+msgid "You still choose when to restart. Package managers and Flatpak update ZapFast themselves."
+msgstr "يظل بإمكانك اختيار وقت إعادة التشغيل. وتقوم أدوات إدارة الحزم وFlatpak بتحديث ZapFast بنفسها."
+
+msgid "Using {proxy} from the environment."
+msgstr "يتم استخدام {proxy} من متغيرات البيئة."
+
+msgid "For WhatsApp, media, and updates. Empty uses ALL_PROXY or HTTPS_PROXY."
+msgstr "لـ WhatsApp والوسائط والتحديثات. عند تركه فارغًا يُستخدم ALL_PROXY أو HTTPS_PROXY."
+
+msgid "Proxy"
+msgstr "الوكيل"
+
+msgid "GIPHY API key"
+msgstr "مفتاح GIPHY API"
+
+msgid "For GIF search. Replaces the key this build includes."
+msgstr "للبحث عن صور GIF. يحل محل المفتاح المضمّن في هذا الإصدار."
+
+msgid "For GIF search. Get a free key at developers.giphy.com."
+msgstr "للبحث عن صور GIF. احصل على مفتاح مجاني من developers.giphy.com."
+
+msgid "Account"
+msgstr "الحساب"
+
+msgid "Your name"
+msgstr "اسمك"
+
+msgctxt "profile"
+msgid "About"
+msgstr "النبذة"
+
+msgid "Change profile picture"
+msgstr "تغيير صورة الملف الشخصي"
+
+msgid "Unlink this computer"
+msgstr "إلغاء ربط هذا الكمبيوتر"
+
+msgid "Add account"
+msgstr "إضافة حساب"
+
+msgid "Remove this account"
+msgstr "إزالة هذا الحساب"
+
+msgid "Files"
+msgstr "الملفات"
+
+msgid "Open folder"
+msgstr "فتح المجلد"
+
+msgid "Message archive"
+msgstr "أرشيف الرسائل"
+
+msgid "Downloads"
+msgstr "التنزيلات"
+
+msgid "Change…"
+msgstr "تغيير…"
+
+msgid "Use default"
+msgstr "استخدام الافتراضي"
+
+msgid "Storage used"
+msgstr "المساحة المستخدمة"
+
+msgid "Media cache"
+msgstr "ذاكرة التخزين المؤقت للوسائط"
+
+msgid "Images"
+msgstr "الصور"
+
+msgid "Videos and GIFs"
+msgstr "مقاطع الفيديو وصور GIF"
+
+msgid "Stickers"
+msgstr "الملصقات"
+
+msgid "Other"
+msgstr "أخرى"
+
+msgid "Clear…"
+msgstr "مسح…"
+
+msgid "Log"
+msgstr "السجل"
+
+msgid "Open"
+msgstr "فتح"
+
+msgid "App lock"
+msgstr "قفل التطبيق"
+
+msgid "Asks for a password at start and after a while unused. It keeps people using this computer out of your chats and encrypts nothing more. A forgotten password means unlinking."
+msgstr "يطلب كلمة مرور عند التشغيل وبعد فترة من عدم الاستخدام. يمنع مستخدمي هذا الكمبيوتر من فتح دردشاتك، ولا يشفّر أي شيء إضافي. نسيان كلمة المرور يستلزم إلغاء الربط."
+
+msgid "Turn off…"
+msgstr "إيقاف…"
+
+msgid "Change password…"
+msgstr "تغيير كلمة المرور…"
+
+msgid "Set password…"
+msgstr "تعيين كلمة مرور…"
+
+msgid "Lock after"
+msgstr "القفل بعد"
+
+msgid "Time without using ZapFast, also counted while it is in the tray. Ctrl+Shift+L locks it at once."
+msgstr "المدة دون استخدام ZapFast، وتُحتسب أيضًا أثناء وجوده في شريط النظام. يقفله Ctrl+Shift+L فورًا."
+
+msgid "Set an app lock password"
+msgstr "تعيين كلمة مرور لقفل التطبيق"
+
+msgid "Change the app lock password"
+msgstr "تغيير كلمة مرور قفل التطبيق"
+
+msgid "Turn off the app lock"
+msgstr "إيقاف قفل التطبيق"
+
+msgid "Current password"
+msgstr "كلمة المرور الحالية"
+
+msgid "New password, at least {count} characters"
+msgstr "كلمة مرور جديدة، {count} أحرف على الأقل"
+
+msgid "Type the new password again"
+msgstr "أعد كتابة كلمة المرور الجديدة"
+
+msgid "The password needs at least {count} characters."
+msgstr "يجب أن تتكون كلمة المرور من {count} أحرف على الأقل."
+
+msgid "The two new passwords are different."
+msgstr "كلمتا المرور الجديدتان غير متطابقتين."
+
+msgid "Wrong password. Try again."
+msgstr "كلمة المرور غير صحيحة. حاول مرة أخرى."
+
+msgid "Turn on"
+msgstr "تشغيل"
+
+msgid "Change password"
+msgstr "تغيير كلمة المرور"
+
+msgid "Turn off"
+msgstr "إيقاف"
+
+msgid "Open themes folder"
+msgstr "فتح مجلد السمات"
+
+msgid "How to make a theme"
+msgstr "كيفية إنشاء سمة"
+
+msgid "Auto"
+msgstr "تلقائي"
+
+msgid "Add doodles"
+msgstr "إضافة الرسومات"
+
+msgid "Show the default doodles over the selected colour."
+msgstr "إظهار الرسومات الافتراضية فوق اللون المحدد."
+
+msgid "Choose image…"
+msgstr "اختيار صورة…"
+
+msgid "Remove image"
+msgstr "إزالة الصورة"
+
+msgctxt "wallpaper colour"
+msgid "Theme"
+msgstr "السمة"
+
+msgid "Photos, videos, stickers and files {account} downloaded to this computer. Clearing them keeps your messages; attachments download again when you open them."
+msgstr "الصور ومقاطع الفيديو والملصقات والملفات التي نزّلها {account} على هذا الكمبيوتر. يؤدي مسحها إلى الإبقاء على رسائلك؛ وسيُعاد تنزيل المرفقات عند فتحها."
+
+msgid "Linked device"
+msgstr "جهاز مرتبط"
+
+msgid "Edit your name and About"
+msgstr "تعديل اسمك والنبذة"
+
+msgid "Save"
+msgstr "حفظ"
+
+msgid "A native WhatsApp client built with Rust, egui, and whatsapp-rust."
+msgstr "تطبيق أصلي لـ WhatsApp مبني باستخدام Rust وegui وwhatsapp-rust."
+
+msgid "Update to {version}"
+msgstr "التحديث إلى {version}"
+
+msgid "Mention sound"
+msgstr "صوت الإشارة"
+
+msgid "When a group mentions you or replies to you."
+msgstr "عند الإشارة إليك أو الرد عليك في مجموعة."
+
+msgid "Message sound"
+msgstr "صوت الرسالة"
+
+msgid "Pidgin alert"
+msgstr "تنبيه Pidgin"
+
+msgid "System default"
+msgstr "افتراضي النظام"
+
+msgctxt "sound"
+msgid "None"
+msgstr "بلا صوت"
+
+msgid "Return to the call"
+msgstr "العودة إلى المكالمة"
+
+msgid "Wants to switch to video: turn on your camera to answer"
+msgstr "يريد التبديل إلى الفيديو: شغّل الكاميرا للرد"
+
+msgid "Their camera is off"
+msgstr "الكاميرا لدى الطرف الآخر متوقفة"
+
+msgid "Hide the call screen"
+msgstr "إخفاء شاشة المكالمة"
+
+msgid "Exit full screen"
+msgstr "الخروج من وضع ملء الشاشة"
+
+msgid "Full screen"
+msgstr "ملء الشاشة"
+
+msgid "Connecting…"
+msgstr "جارٍ التوصيل…"
+
+msgid "Calling…"
+msgstr "جارٍ الاتصال…"
+
+msgid "Ringing…"
+msgstr "جارٍ الرنين…"
+
+msgid "Call ended"
+msgstr "انتهت المكالمة"
+
+msgid "Missed call"
+msgstr "مكالمة فائتة"
+
+msgid "Declined"
+msgstr "مرفوضة"
+
+msgid "Busy"
+msgstr "مشغول"
+
+msgid "Could not connect"
+msgstr "تعذّر الاتصال"
+
+msgid "No answer"
+msgstr "لا يوجد رد"
+
+msgid "Connection lost"
+msgstr "فُقد الاتصال"
+
+msgid "Answered on another device"
+msgstr "تم الرد على جهاز آخر"
+
+msgid "Declined on another device"
+msgstr "تم الرفض على جهاز آخر"
+
+msgid "Microphone “{name}” is not available; using the system default"
+msgstr "الميكروفون «{name}» غير متوفر؛ يتم استخدام افتراضي النظام"
+
+msgid "Speaker “{name}” is not available; using the system default"
+msgstr "مكبر الصوت «{name}» غير متوفر؛ يتم استخدام افتراضي النظام"
+
+msgid "Camera “{name}” is not available"
+msgstr "الكاميرا «{name}» غير متوفرة"
+
+msgid "No audio is arriving from this call"
+msgstr "لا يصل أي صوت من هذه المكالمة"
+
+msgid "This call's audio cannot be decoded"
+msgstr "تعذّر فك ترميز صوت هذه المكالمة"
+
+msgid "The other side's audio is not getting through"
+msgstr "صوت الطرف الآخر لا يصل"
+
+msgid "Start video"
+msgstr "بدء الفيديو"
+
+msgid "Turn the camera off"
+msgstr "إيقاف الكاميرا"
+
+msgid "Turn the camera on"
+msgstr "تشغيل الكاميرا"
+
+msgid "Devices"
+msgstr "الأجهزة"
+
+msgid "Microphone"
+msgstr "الميكروفون"
+
+msgid "Speaker"
+msgstr "مكبر الصوت"
+
+msgid "Camera"
+msgstr "الكاميرا"
+
+msgid "First camera"
+msgstr "الكاميرا الأولى"
+
+msgid "Incoming voice call"
+msgstr "مكالمة صوتية واردة"
+
+msgid "Incoming video call"
+msgstr "مكالمة فيديو واردة"
+
+msgid "Group voice call from {name}"
+msgstr "مكالمة صوتية جماعية من {name}"
+
+msgid "Group video call from {name}"
+msgstr "مكالمة فيديو جماعية من {name}"
+
+msgid "Incoming group voice call"
+msgstr "مكالمة صوتية جماعية واردة"
+
+msgid "Incoming group video call"
+msgstr "مكالمة فيديو جماعية واردة"
+
+msgid "Decline"
+msgstr "رفض"
+
+msgid "Accept"
+msgstr "قبول"
+
+msgid "Invited"
+msgstr "تمت الدعوة"
+
+msgid "Missed group voice call"
+msgstr "مكالمة صوتية جماعية فائتة"
+
+msgid "Missed group video call"
+msgstr "مكالمة فيديو جماعية فائتة"
+
+msgid "Group voice call"
+msgstr "مكالمة صوتية جماعية"
+
+msgid "Group video call"
+msgstr "مكالمة فيديو جماعية"
+
+msgid "Call link"
+msgstr "رابط مكالمة"
+
+msgid "No calls yet"
+msgstr "لا توجد مكالمات بعد"
+
+msgid "Calls from your phone's call log and the ones you make here appear here."
+msgstr "تظهر هنا المكالمات من سجل مكالمات هاتفك والمكالمات التي تجريها من هنا."
+
+msgid "Loading…"
+msgstr "جارٍ التحميل…"
+
+msgid "Reading this account's calls."
+msgstr "جارٍ قراءة مكالمات هذا الحساب."
+
+msgid "No missed calls"
+msgstr "لا توجد مكالمات فائتة"
+
+msgid "Choose All to see every call."
+msgstr "اختر «الكل» لعرض جميع المكالمات."
+
+msgid "No matching calls"
+msgstr "لا توجد مكالمات مطابقة"
+
+msgid "{} participant"
+msgid_plural "{} participants"
+msgstr[0] "{} مشارك"
+msgstr[1] "{} مشارك"
+msgstr[2] "{} من المشاركين"
+msgstr[3] "{} مشاركين"
+msgstr[4] "{} مشاركًا"
+msgstr[5] "{} مشارك"
+
+msgid "Frequently contacted"
+msgstr "الأكثر تواصلاً"
+
+msgid "All contacts"
+msgstr "جميع جهات الاتصال"
+
+msgid "Video call {name}"
+msgstr "مكالمة فيديو مع {name}"
+
+msgid "Voice call {name}"
+msgstr "مكالمة صوتية مع {name}"
+
+msgid "Start call"
+msgstr "بدء مكالمة"
+
+msgid "Call one person by voice or video, or choose a call in the list to see it."
+msgstr "اتصل بشخص واحد بالصوت أو الفيديو، أو اختر مكالمة من القائمة لعرضها."
+
+msgid "Locked chat"
+msgstr "دردشة مقفلة"
+
+msgid "Unblock this contact to call them."
+msgstr "ألغِ حظر جهة الاتصال هذه للاتصال بها."
+
+msgid "Hang up the current call first"
+msgstr "أنهِ المكالمة الحالية أولاً"
+
+msgid "Incoming call"
+msgstr "مكالمة واردة"
+
+msgid "{caller} is calling {group}. ZapFast can't join group calls yet: answer on your phone."
+msgstr "يتصل {caller} بمجموعة {group}. لا يستطيع ZapFast الانضمام إلى المكالمات الجماعية بعد: أجب من هاتفك."
+
+msgid "{caller} is calling you and others. ZapFast can't join group calls yet: answer on your phone."
+msgstr "يتصل {caller} بك وبآخرين. لا يستطيع ZapFast الانضمام إلى المكالمات الجماعية بعد: أجب من هاتفك."
+
+msgid "Built with love by {name}"
+msgstr "صُنع بحب بواسطة {name}"
+
+msgid "This message is no longer available."
+msgstr "لم تعد هذه الرسالة متوفرة."
+
+msgid "Played"
+msgstr "تم التشغيل"
+
+msgid "Read"
+msgstr "تمت القراءة"
+
+msgid "Delivered"
+msgstr "تم التسليم"
+
+msgid "Time not recorded"
+msgstr "الوقت غير مسجّل"
+
+msgid "No receipts were recorded for this message. Details are available for messages sent from now on."
+msgstr "لم تُسجَّل مؤشرات استلام لهذه الرسالة. ستتوفر التفاصيل للرسائل المُرسلة من الآن فصاعدًا."
+
+msgid "Some receipts for this message were not recorded. Details are complete for messages sent from now on."
+msgstr "لم تُسجَّل بعض مؤشرات الاستلام لهذه الرسالة. ستكون التفاصيل مكتملة للرسائل المُرسلة من الآن فصاعدًا."
+
+msgid "Played by"
+msgstr "تم التشغيل بواسطة"
+
+msgid "Read by"
+msgstr "تمت القراءة بواسطة"
+
+msgid "Delivered to"
+msgstr "تم التسليم إلى"
+
+msgid "{} remaining"
+msgid_plural "{} remaining"
+msgstr[0] "{} متبقٍ"
+msgstr[1] "{} متبقٍ"
+msgstr[2] "المتبقي {}"
+msgstr[3] "{} متبقين"
+msgstr[4] "{} متبقيًا"
+msgstr[5] "{} متبقٍ"
+
+msgid "No one yet"
+msgstr "لا أحد بعد"
+
+msgid "Could not check the number. Please try again."
+msgstr "تعذّر التحقق من الرقم. يُرجى المحاولة مرة أخرى."
+
+msgid "This number is not on WhatsApp"
+msgstr "هذا الرقم غير مسجّل على WhatsApp"
+
+msgid "Not connected to WhatsApp"
+msgstr "غير متصل بـ WhatsApp"
+
+msgid "Enter a valid international phone number"
+msgstr "أدخل رقم هاتف دوليًا صالحًا"
+
+msgid "Could not delete the removed account's files"
+msgstr "تعذّر حذف ملفات الحساب المُزال"
+
+msgid "A label named “{name}” already exists."
+msgstr "يوجد تصنيف باسم «{name}» بالفعل."
+
+msgid "{name} (You)"
+msgstr "{name} (أنت)"
+
+msgid "Media cache cleared"
+msgstr "تم مسح ذاكرة التخزين المؤقت للوسائط"
+
+msgid "Star removed"
+msgstr "تمت إزالة النجمة"
+
+msgid "Pinned for 7 days"
+msgstr "تم التثبيت لمدة 7 أيام"
+
+msgid "Pin removed"
+msgstr "تمت إزالة التثبيت"
+
+msgid "Saved {path}. Messages: {messages}; attachments: {files}; unavailable: {missing}."
+msgstr "تم حفظ {path}. الرسائل: {messages}؛ المرفقات: {files}؛ غير المتوفرة: {missing}."
+
+msgid "Loading chat history"
+msgstr "جارٍ تحميل سجل الدردشة"
+
+msgid "Could not use this image"
+msgstr "تعذّر استخدام هذه الصورة"
+
+msgid "Could not use this picture."
+msgstr "تعذّر استخدام هذه الصورة."
+
+msgid "This chat already has three pinned messages"
+msgstr "تحتوي هذه الدردشة بالفعل على ثلاث رسائل مثبّتة"
+
+msgid "WhatsApp hasn't turned on group calls from a computer for your account yet. Ask someone in the group to call it, and answer here."
+msgstr "لم يفعّل WhatsApp المكالمات الجماعية من الكمبيوتر لحسابك بعد. اطلب من أحد أعضاء المجموعة بدء المكالمة، ثم أجب من هنا."
+
+msgid "ZapFast can't join group calls yet: open the link on your phone."
+msgstr "لا يستطيع ZapFast الانضمام إلى المكالمات الجماعية بعد: افتح الرابط على هاتفك."
+
+msgid "Connect to WhatsApp to change disappearing messages."
+msgstr "اتصل بـ WhatsApp لتغيير إعدادات الرسائل ذاتية الاختفاء."
+
+msgid "Could not change disappearing messages."
+msgstr "تعذّر تغيير إعدادات الرسائل ذاتية الاختفاء."
+
+msgid "Only admins can change disappearing messages."
+msgstr "يمكن للمشرفين فقط تغيير إعدادات الرسائل ذاتية الاختفاء."
+
+msgid "Connect to WhatsApp to archive this chat"
+msgstr "اتصل بـ WhatsApp لأرشفة هذه الدردشة"
+
+msgid "Connect to WhatsApp to unarchive this chat"
+msgstr "اتصل بـ WhatsApp لإلغاء أرشفة هذه الدردشة"
+
+msgid "Could not read this chat. Try again"
+msgstr "تعذّرت قراءة هذه الدردشة. حاول مرة أخرى"
+
+msgid "Could not confirm archiving on WhatsApp. Try again"
+msgstr "تعذّر تأكيد الأرشفة على WhatsApp. حاول مرة أخرى"
+
+msgid "Could not confirm unarchiving on WhatsApp. Try again"
+msgstr "تعذّر تأكيد إلغاء الأرشفة على WhatsApp. حاول مرة أخرى"
+
+msgid "WhatsApp updated this chat, but ZapFast could not save the change"
+msgstr "حدّث WhatsApp هذه الدردشة، لكن تعذّر على ZapFast حفظ التغيير"
+
+msgid "Connecting"
+msgstr "جارٍ الاتصال"
+
+msgid "Unblock this contact to send messages."
+msgstr "ألغِ حظر جهة الاتصال هذه لإرسال الرسائل."
+
+msgid "Not sent: ZapFast is not connected to WhatsApp."
+msgstr "لم تُرسَل: ZapFast غير متصل بـ WhatsApp."
+
+msgid "Not sent: the message you’re replying to isn’t available on this computer. Cancel the reply to send without a quote."
+msgstr "لم تُرسَل: الرسالة التي تردّ عليها غير متوفرة على هذا الكمبيوتر. ألغِ الرد للإرسال دون اقتباس."
+
+msgid "Not sent: view-once mode is available for one photo at a time."
+msgstr "لم تُرسَل: وضع العرض لمرة واحدة متاح لصورة واحدة في كل مرة."
+
+msgid "A selected chat is no longer writable"
+msgstr "لم تعد إحدى الدردشات المحددة قابلة للكتابة"
+
+msgid "Added to favorites"
+msgstr "تمت الإضافة إلى المفضلة"
+
+msgid "Sending the sticker pack…"
+msgstr "جارٍ إرسال حزمة الملصقات…"
+
+msgid "You have {limit} labels, the most ZapFast keeps."
+msgstr "لديك {limit} من التصنيفات، وهو الحد الأقصى الذي يحتفظ به ZapFast."
+
+msgid "No chat open"
+msgstr "لا توجد دردشة مفتوحة"
+
+msgid "Loading the replied message"
+msgstr "جارٍ تحميل الرسالة التي تم الرد عليها"
+
+msgid "Invite link copied"
+msgstr "تم نسخ رابط الدعوة"
+
+msgid "{}: {}"
+msgstr "{}: {}"
+
+msgid "The old link no longer works. Here is a new one."
+msgstr "لم يعد الرابط القديم يعمل. إليك رابطًا جديدًا."
+
+msgid "{count} person added to the group"
+msgid_plural "{count} people added to the group"
+msgstr[0] "تمت إضافة {count} شخص إلى المجموعة"
+msgstr[1] "تمت إضافة {count} شخص إلى المجموعة"
+msgstr[2] "تمت إضافة {count} من الأشخاص إلى المجموعة"
+msgstr[3] "تمت إضافة {count} أشخاص إلى المجموعة"
+msgstr[4] "تمت إضافة {count} شخصًا إلى المجموعة"
+msgstr[5] "تمت إضافة {count} شخص إلى المجموعة"
+
+msgid "This file is no longer on this computer. Download it again."
+msgstr "لم يعد هذا الملف موجودًا على هذا الكمبيوتر. أعد تنزيله."
+
+msgid "App lock password saved"
+msgstr "تم حفظ كلمة مرور قفل التطبيق"
+
+msgid "App lock turned off"
+msgstr "تم إيقاف قفل التطبيق"
+
+msgid "This video opens in your system player"
+msgstr "يُفتح هذا الفيديو في مشغّل النظام لديك"
+
+msgid "Replied message not found"
+msgstr "لم يتم العثور على الرسالة التي تم الرد عليها"
+
+msgid "Copied image"
+msgstr "تم نسخ الصورة"
+
+msgid "Failed to copy image"
+msgstr "فشل نسخ الصورة"
+
+msgctxt "label colour"
+msgid "Blue"
+msgstr "أزرق"
+
+msgctxt "label colour"
+msgid "Green"
+msgstr "أخضر"
+
+msgctxt "label colour"
+msgid "Yellow"
+msgstr "أصفر"
+
+msgctxt "label colour"
+msgid "Orange"
+msgstr "برتقالي"
+
+msgctxt "label colour"
+msgid "Red"
+msgstr "أحمر"
+
+msgctxt "label colour"
+msgid "Pink"
+msgstr "وردي"
+
+msgctxt "label colour"
+msgid "Purple"
+msgstr "بنفسجي"
+
+msgctxt "label colour"
+msgid "Teal"
+msgstr "أزرق مخضر"
+
+msgctxt "label colour"
+msgid "Grey"
+msgstr "رمادي"
+
+msgctxt "label colour"
+msgid "Sky blue"
+msgstr "أزرق سماوي"
+
+msgctxt "label colour"
+msgid "Colour"
+msgstr "اللون"
+
+msgid "Manage labels"
+msgstr "إدارة التصنيفات"
+
+msgid "Manage labels…"
+msgstr "إدارة التصنيفات…"
+
+msgid "Labels stay on this computer. They do not reach your phone or anyone you chat with."
+msgstr "تبقى التصنيفات على هذا الكمبيوتر فقط، ولا تصل إلى هاتفك أو إلى أي شخص تدردش معه."
+
+msgid "New label"
+msgstr "تصنيف جديد"
+
+msgid "Create"
+msgstr "إنشاء"
+
+msgid "No labels yet. Create one above, then add chats to it from their right-click menu."
+msgstr "لا توجد تصنيفات بعد. أنشئ واحدًا أعلاه، ثم أضف الدردشات إليه من قائمة النقر بزر الفأرة الأيمن."
+
+msgid "Next colour"
+msgstr "اللون التالي"
+
+msgid "{} chat"
+msgid_plural "{} chats"
+msgstr[0] "{} دردشة"
+msgstr[1] "{} دردشة"
+msgstr[2] "{} من الدردشات"
+msgstr[3] "{} دردشات"
+msgstr[4] "{} دردشة"
+msgstr[5] "{} دردشة"
+
+msgid "Rename or recolour"
+msgstr "إعادة التسمية أو تغيير اللون"
+
+msgid "Delete this label. Its chats keep their messages."
+msgstr "حذف هذا التصنيف. ستحتفظ دردشاته برسائلها."
+
+msgid "Emoji"
+msgstr "الرموز التعبيرية"
+
+msgid "React to message"
+msgstr "التفاعل مع الرسالة"
+
+msgid "Close reactions"
+msgstr "إغلاق التفاعلات"
+
+msgid "Search emoji"
+msgstr "بحث في الرموز التعبيرية"
+
+msgid "Search GIFs via GIPHY"
+msgstr "البحث عن صور GIF عبر GIPHY"
+
+msgid "Searching…"
+msgstr "جارٍ البحث…"
+
+msgid "Retry"
+msgstr "إعادة المحاولة"
+
+msgid "Load more"
+msgstr "تحميل المزيد"
+
+msgid "Search for a GIF or browse trending results."
+msgstr "ابحث عن صورة GIF أو تصفّح النتائج الرائجة."
+
+msgid "Recent"
+msgstr "الأخيرة"
+
+msgid "Received"
+msgstr "المستلمة"
+
+msgid "Add stickers"
+msgstr "إضافة ملصقات"
+
+msgid "Search by emoji, word, or pack"
+msgstr "ابحث بالرمز التعبيري أو الكلمة أو الحزمة"
+
+msgid "No stickers match your search."
+msgstr "لا توجد ملصقات تطابق بحثك."
+
+msgid "Loading your stickers…"
+msgstr "جارٍ تحميل ملصقاتك…"
+
+msgid "Stickers you send appear here."
+msgstr "تظهر الملصقات التي ترسلها هنا."
+
+msgid "Right-click any sticker to add it to your favorites. They stay in sync with your phone."
+msgstr "انقر بزر الماوس الأيمن على أي ملصق لإضافته إلى المفضلة، وتبقى متزامنة مع هاتفك."
+
+msgid "Stickers people send you appear here."
+msgstr "تظهر الملصقات التي يرسلها الآخرون إليك هنا."
+
+msgid "Remove this pack"
+msgstr "إزالة هذه الحزمة"
+
+msgid "Send this pack to the chat"
+msgstr "إرسال هذه الحزمة إلى الدردشة"
+
+msgid "Nothing here yet. Right-click any sticker to add it to this pack."
+msgstr "لا يوجد شيء هنا بعد. انقر بزر الماوس الأيمن على أي ملصق لإضافته إلى هذه الحزمة."
+
+msgid "Import a pack"
+msgstr "استيراد حزمة"
+
+msgid "Paste a signal.art link from signalstickers.org, or open a .wastickers file."
+msgstr "الصق رابط signal.art من signalstickers.org، أو افتح ملف .wastickers."
+
+msgid "Make your own"
+msgstr "اصنع ملصقاتك بنفسك"
+
+msgid "Start a pack, then right-click any sticker to add it. Or turn a picture into a sticker."
+msgstr "أنشئ حزمة، ثم انقر بزر الماوس الأيمن على أي ملصق لإضافته، أو حوّل صورة إلى ملصق."
+
+msgid "Make a sticker from a picture…"
+msgstr "إنشاء ملصق من صورة…"
+
+msgid "Create pack"
+msgstr "إنشاء حزمة"
+
+msgid "New pack…"
+msgstr "حزمة جديدة…"
+
+msgid "Find packs"
+msgstr "البحث عن حزم"
+
+msgid "Paste a signal.art link"
+msgstr "الصق رابط signal.art"
+
+msgid "Browse signalstickers.org"
+msgstr "تصفّح signalstickers.org"
+
+msgid "Importing the pack…"
+msgstr "جارٍ استيراد الحزمة…"
+
+msgid "Remove from recents"
+msgstr "إزالة من الأخيرة"
+
+msgid "Close search"
+msgstr "إغلاق البحث"
+
+msgid "Filter by date"
+msgstr "تصفية حسب التاريخ"
+
+msgid "Search messages with {}"
+msgstr "البحث في الرسائل مع {}"
+
+msgid "No messages found"
+msgstr "لم يتم العثور على رسائل"
+
+msgid "Try another word or pick a different day."
+msgstr "جرّب كلمة أخرى أو اختر يومًا مختلفًا."
+
+msgid "Only the newest {} matches are listed. Narrow the search or pick a day."
+msgstr "يتم عرض أحدث {} نتيجة مطابقة فقط. ضيّق نطاق البحث أو اختر يومًا."
+
+msgid "Clear the day filter"
+msgstr "مسح تصفية اليوم"
+
+msgid "Next month"
+msgstr "الشهر التالي"
+
+msgid "Previous month"
+msgstr "الشهر السابق"
+
+msgctxt "privacy"
+msgid "Last seen"
+msgstr "آخر ظهور"
+
+msgctxt "privacy"
+msgid "Online"
+msgstr "متصل الآن"
+
+msgctxt "privacy"
+msgid "Profile photo"
+msgstr "الصورة الشخصية"
+
+msgctxt "privacy"
+msgid "About"
+msgstr "النبذة"
+
+msgctxt "privacy"
+msgid "Groups"
+msgstr "المجموعات"
+
+msgctxt "privacy"
+msgid "Read receipts"
+msgstr "مؤشرات قراءة الرسائل"
+
+msgctxt "privacy"
+msgid "Calls"
+msgstr "المكالمات"
+
+msgid "Who can add you to groups."
+msgstr "من يمكنه إضافتك إلى المجموعات."
+
+msgid "For your whole account. Groups always send them."
+msgstr "لحسابك بالكامل. ترسلها المجموعات دائمًا."
+
+msgctxt "privacy"
+msgid "Everyone"
+msgstr "الكل"
+
+msgctxt "privacy"
+msgid "My contacts"
+msgstr "جهات اتصالي"
+
+msgctxt "privacy"
+msgid "My contacts except…"
+msgstr "جهات اتصالي باستثناء…"
+
+msgctxt "privacy"
+msgid "Nobody"
+msgstr "لا أحد"
+
+msgctxt "privacy"
+msgid "Same as last seen"
+msgstr "مثل آخر ظهور"
+
+msgctxt "privacy"
+msgid "Silence unknown callers"
+msgstr "إسكات المتصلين المجهولين"
+
+msgid "Cancel (Esc)"
+msgstr "إلغاء (Esc)"
+
+msgid "Keep this crop"
+msgstr "الاحتفاظ بهذا القص"
+
+msgid "Reset"
+msgstr "إعادة تعيين"
+
+msgid "Turn right"
+msgstr "تدوير لليمين"
+
+msgid "Turn left"
+msgstr "تدوير لليسار"
+
+msgid "Close preview (Esc)"
+msgstr "إغلاق المعاينة (Esc)"
+
+msgid "Open in another app"
+msgstr "فتح في تطبيق آخر"
+
+msgid "Zoom in"
+msgstr "تكبير"
+
+msgid "Fit"
+msgstr "ملاءمة"
+
+msgid "Show at original size"
+msgstr "عرض بالحجم الأصلي"
+
+msgid "Fit to the window (0)"
+msgstr "ملاءمة النافذة (0)"
+
+msgid "Zoom out"
+msgstr "تصغير"
+
+msgid "Show in the chat"
+msgstr "عرض في الدردشة"
+
+msgid "Show the photo"
+msgstr "عرض الصورة"
+
+msgid "Play motion photo"
+msgstr "تشغيل الصورة المتحركة"
+
+msgid "This image could not be displayed in ZapFast."
+msgstr "تعذّر عرض هذه الصورة في ZapFast."
+
+msgid "Open externally"
+msgstr "فتح خارجيًا"
+
+msgid "Play or pause the video"
+msgstr "تشغيل الفيديو أو إيقافه مؤقتًا"
+
+msgid "ZapFast is locked"
+msgstr "تطبيق ZapFast مقفل"
+
+msgid "Unlinking this computer…"
+msgstr "جارٍ إلغاء ربط هذا الكمبيوتر…"
+
+msgid "Enter your password to unlock."
+msgstr "أدخل كلمة المرور لفتح القفل."
+
+msgid "Password"
+msgstr "كلمة المرور"
+
+msgid "Too many wrong passwords. Try again in {seconds} s."
+msgstr "محاولات كثيرة لكلمة مرور خاطئة. حاول مرة أخرى خلال {seconds} ث."
+
+msgid "Unlock"
+msgstr "فتح القفل"
+
+msgid "Forgot password? Unlink this computer"
+msgstr "هل نسيت كلمة المرور؟ إلغاء ربط هذا الكمبيوتر"
+
+msgid "Without the password, the only way back in is to unlink. This removes the device from WhatsApp, deletes the chats stored here, and turns the app lock off. You can link again with a new code."
+msgstr "بدون كلمة المرور، الطريقة الوحيدة للعودة هي إلغاء الربط. سيؤدي ذلك إلى إزالة الجهاز من WhatsApp، وحذف الدردشات المخزّنة هنا، وإيقاف قفل التطبيق. يمكنك الربط مجددًا باستخدام رمز جديد."
+
+msgctxt "notification"
+msgid "New message"
+msgstr "رسالة جديدة"
+
+msgid "After 1 minute"
+msgstr "بعد دقيقة واحدة"
+
+msgid "After 15 minutes"
+msgstr "بعد 15 دقيقة"
+
+msgid "After 1 hour"
+msgstr "بعد ساعة واحدة"
+
+msgid "Direct messages"
+msgstr "الرسائل المباشرة"
+
+msgid "Direct messages and groups"
+msgstr "الرسائل المباشرة والمجموعات"
+
+msgid "Account {id}"
+msgstr "الحساب {id}"
+
+msgid "Switch account"
+msgstr "تبديل الحساب"
+
+msgid "Not linked"
+msgstr "غير مرتبط"
+
+msgid "Mute notifications"
+msgstr "كتم الإشعارات"
+
+msgid "Unmute notifications"
+msgstr "إلغاء كتم الإشعارات"
+
+msgid "{count} unread chats"
+msgstr "دردشات غير مقروءة: {count}"
+
+msgid "notifications muted"
+msgstr "الإشعارات مكتومة"
+
+msgid "Use another account"
+msgstr "استخدام حساب آخر"
+
+msgid "Media, links and docs"
+msgstr "الوسائط والروابط والمستندات"
+
+msgid "Group info"
+msgstr "معلومات المجموعة"
+
+msgid "Channel info"
+msgstr "معلومات القناة"
+
+msgid "Contact info"
+msgstr "معلومات جهة الاتصال"
+
+msgid "View photo"
+msgstr "عرض الصورة"
+
+msgid "Edit group name"
+msgstr "تعديل اسم المجموعة"
+
+msgid "Saving…"
+msgstr "جارٍ الحفظ…"
+
+msgid "Add group description"
+msgstr "إضافة وصف للمجموعة"
+
+msgid "Description"
+msgstr "الوصف"
+
+msgid "Edit group description"
+msgstr "تعديل وصف المجموعة"
+
+msgid "Group permissions"
+msgstr "أذونات المجموعة"
+
+msgid "Add members"
+msgstr "إضافة أعضاء"
+
+msgid "Options for {name}"
+msgstr "خيارات لـ {name}"
+
+msgid "Group admin"
+msgstr "مشرف المجموعة"
+
+msgid "{}+"
+msgstr "{}+"
+
+msgid "Could not list the media."
+msgstr "تعذّر عرض قائمة الوسائط."
+
+msgid "Try again"
+msgstr "حاول مرة أخرى"
+
+msgid "No media"
+msgstr "لا توجد وسائط"
+
+msgid "Photos and videos shared in this chat will show here."
+msgstr "ستظهر الصور ومقاطع الفيديو التي تتم مشاركتها في هذه الدردشة هنا."
+
+msgid "No documents"
+msgstr "لا توجد مستندات"
+
+msgid "Files shared in this chat will show here."
+msgstr "ستظهر الملفات التي تتم مشاركتها في هذه الدردشة هنا."
+
+msgid "{} page"
+msgid_plural "{} pages"
+msgstr[0] "{} صفحة"
+msgstr[1] "{} صفحة"
+msgstr[2] "{} صفحتان"
+msgstr[3] "{} صفحات"
+msgstr[4] "{} صفحة"
+msgstr[5] "{} صفحة"
+
+msgid "No links"
+msgstr "لا توجد روابط"
+
+msgid "Links shared in this chat will show here."
+msgstr "ستظهر الروابط التي تتم مشاركتها في هذه الدردشة هنا."
+
+msgid "Only the newest items are listed."
+msgstr "يتم عرض أحدث العناصر فقط."
+
+msgctxt "info tab"
+msgid "Media"
+msgstr "الوسائط"
+
+msgctxt "info tab"
+msgid "Docs"
+msgstr "المستندات"
+
+msgctxt "info tab"
+msgid "Links"
+msgstr "الروابط"
+
+msgid "Invite via link"
+msgstr "الدعوة عبر الرابط"
+
+msgid "Getting the link…"
+msgstr "جارٍ جلب الرابط…"
+
+msgid "Copy link"
+msgstr "نسخ الرابط"
+
+msgid "Make group admin"
+msgstr "تعيين كمشرف للمجموعة"
+
+msgid "Dismiss as admin"
+msgstr "إلغاء التعيين كمشرف"
+
+msgid "Remove from group"
+msgstr "إزالة من المجموعة"
+
+msgid "Admins can:"
+msgstr "يمكن للمشرفين:"
+
+msgid "Members can:"
+msgstr "يمكن للأعضاء:"
+
+msgid "Change group photo"
+msgstr "تغيير صورة المجموعة"
+
+msgid "Change photo"
+msgstr "تغيير الصورة"
+
+msgid "Remove photo"
+msgstr "إزالة الصورة"
+
+msgid "Group description"
+msgstr "وصف المجموعة"
+
+msgid "Save description"
+msgstr "حفظ الوصف"
+
+msgid "Group name"
+msgstr "اسم المجموعة"
+
+msgid "Save name (Enter)"
+msgstr "حفظ الاسم (Enter)"
+
+msgid "Cancel (Escape)"
+msgstr "إلغاء (Escape)"
+
+msgid "A native WhatsApp client."
+msgstr "عميل WhatsApp أصلي."
+
+msgid "Connecting to WhatsApp…"
+msgstr "جارٍ الاتصال بـ WhatsApp…"
+
+msgid "Linked. Waiting for your chats…"
+msgstr "تم الربط. في انتظار دردشاتك…"
+
+msgid "This computer was unlinked from your phone. Requesting a new code."
+msgstr "تم إلغاء ربط هذا الكمبيوتر من هاتفك. جارٍ طلب رمز جديد."
+
+msgid "Requesting a new code…"
+msgstr "جارٍ طلب رمز جديد…"
+
+msgid "Start over…"
+msgstr "البدء من جديد…"
+
+msgid "Requesting a code for +{phone}…"
+msgstr "جارٍ طلب رمز للرقم +{phone}…"
+
+msgid "Waiting for a code from WhatsApp…"
+msgstr "في انتظار رمز من WhatsApp…"
+
+msgid "Unofficial client. Using it may be against WhatsApp's terms of service."
+msgstr "عميل غير رسمي. قد يتعارض استخدامه مع شروط خدمة WhatsApp."
+
+msgid "Link this computer"
+msgstr "ربط هذا الكمبيوتر"
+
+msgid "Open WhatsApp on your phone"
+msgstr "افتح WhatsApp على هاتفك"
+
+msgid "Tap Menu or Settings, then Linked devices"
+msgstr "انقر على القائمة أو الإعدادات، ثم الأجهزة المرتبطة"
+
+msgid "Tap Link a device and point the phone at this code"
+msgstr "انقر على ربط جهاز ووجّه الهاتف نحو هذا الرمز"
+
+msgid "Link with phone number instead"
+msgstr "الربط برقم الهاتف بدلاً من ذلك"
+
+msgid "Enter this code on your phone"
+msgstr "أدخل هذا الرمز على هاتفك"
+
+msgid "for +{phone}"
+msgstr "للرقم +{phone}"
+
+msgid "Tap Link a device, then Link with phone number instead"
+msgstr "انقر على ربط جهاز، ثم الربط برقم الهاتف بدلاً من ذلك"
+
+msgid "Calls"
+msgstr "المكالمات"
+
+msgid "Starred messages"
+msgstr "الرسائل المميزة بنجمة"
+
+msgid "Archived"
+msgstr "المؤرشفة"
+
+msgid "Locked"
+msgstr "المقفلة"
+
+msgid "Drop to send to {name}"
+msgstr "أفلت للإرسال إلى {name}"
+
+msgid "Loading chat history… {percent}%"
+msgstr "جارٍ تحميل سجل الدردشات… {percent}%"
+
+msgid "Loading chat history…"
+msgstr "جارٍ تحميل سجل الدردشات…"
+
+msgid "ZapFast {version} is available"
+msgstr "الإصدار {version} من ZapFast متاح الآن"
+
+msgid "Offline ({reason}). Reconnecting…"
+msgstr "غير متصل ({reason}). جارٍ إعادة الاتصال…"
+
+msgid "Not linked to a phone"
+msgstr "غير مرتبط بهاتف"
+
+msgid "Update"
+msgstr "تحديث"
+
+msgid "Dismiss"
+msgstr "تجاهل"
+
+msgid "Copy this message"
+msgstr "نسخ هذه الرسالة"
+
+msgid "Minimize"
+msgstr "تصغير"
+
+msgid "Maximize"
+msgstr "تكبير"
+
+msgid "Restore"
+msgstr "استعادة"
+
+msgid "Add group members"
+msgstr "إضافة أعضاء للمجموعة"
+
+msgctxt "add group members"
+msgid "Add"
+msgstr "إضافة"
+
+msgid "Next"
+msgstr "التالي"
+
+msgid "Choose at least one person"
+msgstr "اختر شخصًا واحدًا على الأقل"
+
+msgid "Remove {name}"
+msgstr "إزالة {name}"
+
+msgid "Add group photo"
+msgstr "إضافة صورة للمجموعة"
+
+msgid "Group name (required)"
+msgstr "اسم المجموعة (مطلوب)"
+
+msgid "{count} member besides you"
+msgid_plural "{count} members besides you"
+msgstr[0] "{count} عضو غيرك"
+msgstr[1] "{count} عضو غيرك"
+msgstr[2] "{count} عضوان غيرك"
+msgstr[3] "{count} أعضاء غيرك"
+msgstr[4] "{count} عضوًا غيرك"
+msgstr[5] "{count} عضو غيرك"
+
+msgid "Creating the group…"
+msgstr "جارٍ إنشاء المجموعة…"
+
+msgid "Edit group settings"
+msgstr "تعديل إعدادات المجموعة"
+
+msgid "Send new messages"
+msgstr "إرسال رسائل جديدة"
+
+msgid "Add other members"
+msgstr "إضافة أعضاء آخرين"
+
+msgid "Approve new members"
+msgstr "الموافقة على الأعضاء الجدد"
+
+msgid "Change the group's name, photo, description and disappearing messages."
+msgstr "تغيير اسم المجموعة وصورتها ووصفها والرسائل ذاتية الاختفاء."
+
+msgid "Write in the group."
+msgstr "الكتابة في المجموعة."
+
+msgid "Add people to the group."
+msgstr "إضافة أشخاص إلى المجموعة."
+
+msgid "When turned on, admins must approve anyone who wants to join."
+msgstr "عند التفعيل، يجب على المشرفين الموافقة على أي شخص يرغب في الانضمام."
+
+msgid "Connect to WhatsApp to change the group."
+msgstr "اتصل بـ WhatsApp لتعديل المجموعة."
+
+msgid "WhatsApp did not answer in time. Try again."
+msgstr "لم يستجب WhatsApp في الوقت المحدد. حاول مرة أخرى."
+
+msgid "Only group admins can do that."
+msgstr "مشرفو المجموعة فقط يمكنهم فعل ذلك."
+
+msgid "Too many changes at once. Try again later."
+msgstr "تغييرات كثيرة دفعة واحدة. حاول مرة أخرى لاحقًا."
+
+msgid "Could not change the group. Try again."
+msgstr "تعذّر تعديل المجموعة. حاول مرة أخرى."
+
+msgid "Connect to WhatsApp to see the invite link."
+msgstr "اتصل بـ WhatsApp لعرض رابط الدعوة."
+
+msgid "Only group admins can see the invite link."
+msgstr "مشرفو المجموعة فقط يمكنهم رؤية رابط الدعوة."
+
+msgid "Could not get the invite link."
+msgstr "تعذّر جلب رابط الدعوة."
+
+msgid "{names} could not be added to the group. Their privacy settings may not allow it. You can send them the invite link."
+msgstr "تعذّرت إضافة {names} إلى المجموعة. قد لا تسمح إعدادات الخصوصية لديهم بذلك. يمكنك إرسال رابط الدعوة إليهم."
+
+msgid "{names} left the group recently and cannot be added back yet."
+msgstr "غادر {names} المجموعة مؤخرًا ولا يمكن إعادتهم بعد."
+
+msgid "The group is full. {names} could not be added."
+msgstr "المجموعة ممتلئة. تعذّرت إضافة {names}."
+
+msgid "{names} could not be added to the group."
+msgstr "تعذّرت إضافة {names} إلى المجموعة."
+
+msgid "{name} is now a group admin."
+msgstr "أصبح {name} الآن مشرفًا للمجموعة."
+
+msgid "{name} is no longer a group admin."
+msgstr "لم يعد {name} مشرفًا للمجموعة."
+
+msgid "{name} was removed from the group."
+msgstr "تمت إزالة {name} من المجموعة."
+
+msgid "Question"
+msgstr "السؤال"
+
+msgid "Ask a question"
+msgstr "اطرح سؤالاً"
+
+msgid "Answers"
+msgstr "الإجابات"
+
+msgid "Answer {index}"
+msgstr "الإجابة {index}"
+
+msgid "Remove answer"
+msgstr "إزالة الإجابة"
+
+msgid "Add answer"
+msgstr "إضافة إجابة"
+
+msgid "Allow multiple answers"
+msgstr "السماح بإجابات متعددة"
+
+msgid "Sending…"
+msgstr "جارٍ الإرسال…"
+
+msgid "Send poll"
+msgstr "إرسال الاستطلاع"
+
+msgid "Select one answer"
+msgstr "اختر إجابة واحدة"
+
+msgid "Select answers"
+msgstr "اختر الإجابات"
+
+msgid "Sending vote…"
+msgstr "جارٍ إرسال التصويت…"
+
+msgid "Waiting for your phone · earlier votes may be missing"
+msgstr "في انتظار هاتفك · قد تكون الأصوات السابقة مفقودة"
+
+msgid "Loading earlier votes from your phone…"
+msgstr "جارٍ تحميل الأصوات السابقة من هاتفك…"
+
+msgid "Earlier votes have not been loaded yet"
+msgstr "لم يتم تحميل الأصوات السابقة بعد"
+
+msgid "{} voter"
+msgid_plural "{} voters"
+msgstr[0] "{} مصوّت"
+msgstr[1] "{} مصوّت"
+msgstr[2] "{} مصوّتان"
+msgstr[3] "{} مصوّتين"
+msgstr[4] "{} مصوّتًا"
+msgstr[5] "{} مصوّت"
+
+msgid "Voting key unavailable · use your phone"
+msgstr "مفتاح التصويت غير متاح · استخدم هاتفك"
+
+msgid "Reconnect to vote"
+msgstr "أعد الاتصال للتصويت"
+
+msgid "Show votes"
+msgstr "عرض الأصوات"
+
+msgid "Poll results"
+msgstr "نتائج الاستطلاع"
+
+msgid "This poll is no longer available."
+msgstr "لم يعد هذا الاستطلاع متاحًا."
+
+msgid "Earlier votes may still be missing. Results update as they arrive."
+msgstr "قد لا تزال الأصوات السابقة مفقودة. ستتحدّث النتائج فور وصولها."
+
+msgid "{} vote"
+msgid_plural "{} votes"
+msgstr[0] "{} صوت"
+msgstr[1] "{} صوت"
+msgstr[2] "{} صوتان"
+msgstr[3] "{} أصوات"
+msgstr[4] "{} صوتًا"
+msgstr[5] "{} صوت"
+
+msgid "Participant details are not available yet"
+msgstr "تفاصيل المشاركين غير متاحة بعد"
+
+msgid "Update ZapFast"
+msgstr "تحديث ZapFast"
+
+msgid "Close update"
+msgstr "إغلاق التحديث"
+
+msgid "Release notes"
+msgstr "ملاحظات الإصدار"
+
+msgid "Checking download…"
+msgstr "جارٍ التحقق من التنزيل…"
+
+msgid "Downloading update…"
+msgstr "جارٍ تنزيل التحديث…"
+
+msgid "{received} of {total} MB"
+msgstr "{received} من {total} ميجابايت"
+
+msgid "Ready to install"
+msgstr "جاهز للتثبيت"
+
+msgid "Finish any unsent messages or recordings before restarting. ZapFast will briefly disconnect, then reconnect automatically."
+msgstr "أنهِ أي رسائل أو تسجيلات غير مرسلة قبل إعادة التشغيل. سينقطع اتصال ZapFast لفترة وجيزة، ثم يعيد الاتصال تلقائيًا."
+
+msgid "Restart to update"
+msgstr "إعادة التشغيل للتحديث"
+
+msgid "Preparing to restart…"
+msgstr "جارٍ التحضير لإعادة التشغيل…"
+
+msgid "Download from GitHub"
+msgstr "التنزيل من GitHub"
+
+msgid "Retry download"
+msgstr "إعادة محاولة التنزيل"
+
+msgid "Download update"
+msgstr "تنزيل التحديث"
+
+msgid "Messages in {name}"
+msgstr "الرسائل في {name}"
+
+msgid "Messages with {name}"
+msgstr "الرسائل مع {name}"
+
+msgid "replying to {name}: {text}"
+msgstr "ردًا على {name}: {text}"
+
+msgid "forwarded"
+msgstr "محوّلة"
+
+msgid "edited"
+msgstr "معدّلة"
+
+msgid "starred"
+msgstr "مميزة بنجمة"
+
+msgid "pinned"
+msgstr "مثبّتة"
+
+msgid "reactions: {reactions}"
+msgstr "التفاعلات: {reactions}"
+
+msgid "{count} photo"
+msgid_plural "{count} photos"
+msgstr[0] "{count} صورة"
+msgstr[1] "{count} صورة"
+msgstr[2] "{count} صورتان"
+msgstr[3] "{count} صور"
+msgstr[4] "{count} صورة"
+msgstr[5] "{count} صورة"
+
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} مقطع فيديو"
+msgstr[1] "{count} مقطع فيديو"
+msgstr[2] "{count} مقطعا فيديو"
+msgstr[3] "{count} مقاطع فيديو"
+msgstr[4] "{count} مقطع فيديو"
+msgstr[5] "{count} مقطع فيديو"
+
+msgid "Poll: {question}, {count} option"
+msgid_plural "Poll: {question}, {count} options"
+msgstr[0] "استطلاع: {question}، {count} خيار"
+msgstr[1] "استطلاع: {question}، {count} خيار"
+msgstr[2] "استطلاع: {question}، {count} خياران"
+msgstr[3] "استطلاع: {question}، {count} خيارات"
+msgstr[4] "استطلاع: {question}، {count} خيارًا"
+msgstr[5] "استطلاع: {question}، {count} خيار"
+
+msgid "Unsupported message ({what})"
+msgstr "رسالة غير مدعومة ({what})"
+
+msgid "downloading"
+msgstr "جارٍ التنزيل"
+
+msgid "download failed"
+msgstr "فشل التنزيل"
+
+msgid "not downloaded"
+msgstr "لم يتم التنزيل"
+
+msgid "sending"
+msgstr "جارٍ الإرسال"
+
+msgid "sent"
+msgstr "تم الإرسال"
+
+msgid "delivered"
+msgstr "تم التوصيل"
+
+msgid "read"
+msgstr "تمت القراءة"
+
+msgid "played"
+msgstr "تم التشغيل"
+
+msgid "not sent"
+msgstr "لم يتم الإرسال"
+
+msgid "No longer available on WhatsApp's servers"
+msgstr "لم تعد متاحة على خوادم WhatsApp"
+
+msgid "Calls are one to one only"
+msgstr "المكالمات فردية فقط"
+
+msgid "ZapFast is not connected to WhatsApp"
+msgstr "تطبيق ZapFast غير متصل بـ WhatsApp"
+
+msgid "The call could not be started: {error}"
+msgstr "تعذّر بدء المكالمة: {error}"
+
+msgid "The call link could not be joined: {error}"
+msgstr "تعذّر الانضمام إلى رابط المكالمة: {error}"
+
+msgid "The call could not be answered: {error}"
+msgstr "تعذّر الرد على المكالمة: {error}"
+
+msgid "The call could not be started: {detail}"
+msgstr "تعذّر بدء المكالمة: {detail}"
+
+msgid "The archive is unavailable"
+msgstr "الأرشيف غير متاح"
+
+msgid "This chat is no longer available"
+msgstr "لم تعد هذه الدردشة متاحة"
+
+msgid "Locked chats cannot be exported"
+msgstr "لا يمكن تصدير الدردشات المقفلة"
+
+msgid "Choose an export folder"
+msgstr "اختر مجلد التصدير"
+
+msgid "This chat is no longer available for export"
+msgstr "لم تعد هذه الدردشة متاحة للتصدير"
+
+msgid "An archived message could not be read"
+msgstr "تعذّرت قراءة إحدى الرسائل المؤرشفة"
+
+msgid "An attachment could not be read; try exporting without attachments"
+msgstr "تعذّرت قراءة أحد المرفقات؛ جرّب التصدير بدون مرفقات"
+
+msgid "An attachment is not a regular file"
+msgstr "أحد المرفقات ليس ملفًا عاديًا"
+
+msgid "Export cancelled"
+msgstr "تم إلغاء التصدير"
+
+msgid "The export stopped unexpectedly"
+msgstr "توقف التصدير بشكل غير متوقع"
+
+msgid "Export cancellation is pending while storage finishes responding"
+msgstr "إلغاء التصدير قيد الانتظار ريثما ينتهي التخزين من الاستجابة"
+
+msgid "This chat is not available for export"
+msgstr "هذه الدردشة غير متاحة للتصدير"
+
+msgid "Export chat"
+msgstr "تصدير الدردشة"
+
+msgid "Chat with attachments"
+msgstr "الدردشة مع المرفقات"
+
+msgid "Text file"
+msgstr "ملف نصي"
+
+msgid "Choose a folder outside ZapFast's application data"
+msgstr "اختر مجلدًا خارج بيانات تطبيق ZapFast"
+
+msgid "Device store compatibility task failed"
+msgstr "فشلت مهمة توافق مخزن الجهاز"
+
+msgid "Could not open the device store"
+msgstr "تعذّر فتح مخزن الجهاز"
+
+msgid "This option is unavailable in ZapFast. Open the message in WhatsApp Web or on your phone."
+msgstr "هذا الخيار غير متاح في ZapFast. افتح الرسالة في WhatsApp Web أو على هاتفك."
+
+msgid "Choose a group photo"
+msgstr "اختر صورة للمجموعة"
+
+msgid "Polls cannot be sent to this chat."
+msgstr "لا يمكن إرسال استطلاعات إلى هذه الدردشة."
+
+msgid "Poll creation in disappearing-message chats is not supported yet."
+msgstr "إنشاء الاستطلاعات في دردشات الرسائل ذاتية الاختفاء غير مدعوم بعد."
+
+msgid "Could not load the group recipients"
+msgstr "تعذّر تحميل مستلمي المجموعة"
+
+msgid "Could not send the poll. Please try again."
+msgstr "تعذّر إرسال الاستطلاع. يرجى المحاولة مرة أخرى."
+
+msgid "The account changed while the poll was being sent."
+msgstr "تغيّر الحساب أثناء إرسال الاستطلاع."
+
+msgid "The poll was sent, but its voting key could not be saved."
+msgstr "تم إرسال الاستطلاع، لكن تعذّر حفظ مفتاح التصويت الخاص به."
+
+msgid "This poll is not ready for voting. Reconnect and try again."
+msgstr "هذا الاستطلاع غير جاهز للتصويت. أعد الاتصال وحاول مرة أخرى."
+
+msgid "Could not send your vote. Please try again."
+msgstr "تعذّر إرسال تصويتك. يرجى المحاولة مرة أخرى."
+
+msgid "Your vote was sent, but could not be saved locally."
+msgstr "تم إرسال تصويتك، لكن تعذّر حفظه محليًا."
+
+msgid "Your status audience has not reached this device yet"
+msgstr "لم يصل جمهور حالتك إلى هذا الجهاز بعد"
+
+msgid "No contacts to share the status with"
+msgstr "لا توجد جهات اتصال لمشاركة الحالة معها"
+
+msgid "Your status audience names someone this device does not know yet"
+msgstr "يتضمن جمهور حالتك شخصًا لا يعرفه هذا الجهاز بعد"
+
+msgid "No contacts selected to share the status with"
+msgstr "لم يتم تحديد جهات اتصال لمشاركة الحالة معها"
+
+msgid "Status"
+msgstr "الحالة"
+
+msgid "Choose a photo or video for your status"
+msgstr "اختر صورة أو مقطع فيديو لحالتك"
+
+msgid "Photos and videos"
+msgstr "الصور ومقاطع الفيديو"
+
+msgid "This pack has no stickers"
+msgstr "لا تحتوي هذه الحزمة على ملصقات"
+
+msgid "Could not draw the pack's cover"
+msgstr "تعذّر رسم غلاف الحزمة"
+
+msgid "Could not build the pack message"
+msgstr "تعذّر إنشاء رسالة الحزمة"
+
+msgid "Could not add to favorites: {error}"
+msgstr "تعذّرت الإضافة إلى المفضلة: {error}"
+
+msgid "This sticker pack is no longer available"
+msgstr "حزمة الملصقات هذه لم تعد متاحة"
+
+msgid "Connect to WhatsApp to open this sticker pack"
+msgstr "اتصل بـ WhatsApp لفتح حزمة الملصقات هذه"
+
+msgid "Could not download the sticker pack: {error}"
+msgstr "تعذّر تنزيل حزمة الملصقات: {error}"
+
+msgid "Added sticker pack \"{name}\""
+msgstr "تمت إضافة حزمة الملصقات \"{name}\""
+
+msgid "Could not add sticker pack: {error}"
+msgstr "تعذّرت إضافة حزمة الملصقات: {error}"
+
+msgid "Could not send the sticker pack: {error}"
+msgstr "تعذّر إرسال حزمة الملصقات: {error}"
+
+msgid "Connect to WhatsApp to block or unblock contacts."
+msgstr "اتصل بـ WhatsApp لحظر جهات الاتصال أو إلغاء حظرها."
+
+msgid "Could not change this contact's block. Try again, or use WhatsApp on your phone."
+msgstr "تعذّر تغيير حالة حظر جهة الاتصال هذه. حاول مرة أخرى، أو استخدم WhatsApp على هاتفك."
+
+msgid "About ZapFast"
+msgstr "حول ZapFast"
+
+msgid "Settings…"
+msgstr "الإعدادات…"
+
+msgid "Hide ZapFast"
+msgstr "إخفاء ZapFast"
+
+msgid "Quit ZapFast"
+msgstr "إنهاء ZapFast"
+
+msgid "File"
+msgstr "ملف"
+
+msgid "New Chat…"
+msgstr "دردشة جديدة…"
+
+msgid "Close Window"
+msgstr "إغلاق النافذة"
+
+msgid "Undo"
+msgstr "تراجع"
+
+msgid "Redo"
+msgstr "إعادة"
+
+msgid "Cut"
+msgstr "قص"
+
+msgid "Copy"
+msgstr "نسخ"
+
+msgid "Paste"
+msgstr "لصق"
+
+msgid "Select All"
+msgstr "تحديد الكل"
+
+msgid "Find…"
+msgstr "بحث…"
+
+msgid "View"
+msgstr "عرض"
+
+msgid "Toggle Sidebar"
+msgstr "إظهار/إخفاء الشريط الجانبي"
+
+msgid "Zoom In"
+msgstr "تكبير"
+
+msgid "Zoom Out"
+msgstr "تصغير"
+
+msgid "Actual Size"
+msgstr "الحجم الفعلي"
+
+msgid "Window"
+msgstr "نافذة"
+
+msgid "Show ZapFast"
+msgstr "إظهار ZapFast"
+
+msgid "Help"
+msgstr "مساعدة"
+
+msgid "Keyboard Shortcuts"
+msgstr "اختصارات لوحة المفاتيح"
+
+msgid "ZapFast Help"
+msgstr "مساعدة ZapFast"
+
+msgctxt "application menu"
+msgid "Edit"
+msgstr "تحرير"
+
+msgctxt "application menu"
+msgid "Zoom"
+msgstr "تكبير/تصغير"
+
+msgid "ZapFast could not start because the graphics driver does not offer OpenGL 2.1 or newer, which ZapFast needs to draw its window.\n\nInstall the current driver from the maker of the graphics chip (Intel, AMD or NVIDIA). The Microsoft Basic Display Adapter, some virtual machines and some remote desktop sessions offer no usable OpenGL."
+msgstr "تعذّر تشغيل ZapFast لأن برنامج تشغيل الرسومات لا يوفّر OpenGL 2.1 أو أحدث، وهو ما يحتاجه ZapFast لرسم نافذته.\n\nثبّت أحدث برنامج تشغيل من الشركة المصنّعة لشريحة الرسومات (Intel أو AMD أو NVIDIA). لا يوفّر Microsoft Basic Display Adapter وبعض الأجهزة الافتراضية وبعض جلسات سطح المكتب البعيد دعم OpenGL قابلًا للاستخدام."
+
+msgid "ZapFast could not start."
+msgstr "تعذّر تشغيل ZapFast."
+
+msgid "{summary}\n\nDetails: {details}\n\nThe log may say more: {log}"
+msgstr "{summary}\n\nالتفاصيل: {details}\n\nقد يحتوي السجل على مزيد من المعلومات: {log}"
+
+msgid "Enter a question of up to 255 characters."
+msgstr "أدخل سؤالًا بحد أقصى 255 حرفًا."
+
+msgid "Add 2–12 answers, each with 1–100 characters."
+msgstr "أضف من 2 إلى 12 إجابة، تتكون كل منها من 1 إلى 100 حرف."
+
+msgid "Each answer must be different."
+msgstr "يجب أن تكون كل إجابة مختلفة."
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "بانتظار هذه الرسالة. افتح WhatsApp على هاتفك"
+
+msgid "edited message"
+msgstr "رسالة معدّلة"
+
+msgctxt "unsupported message"
+msgid "group invite"
+msgstr "دعوة إلى مجموعة"
+
+msgctxt "unsupported message"
+msgid "event"
+msgstr "فعالية"
+
+msgctxt "unsupported message"
+msgid "product"
+msgstr "منتج"
+
+msgctxt "unsupported message"
+msgid "payment"
+msgstr "عملية دفع"
+
+msgctxt "unsupported message"
+msgid "call"
+msgstr "مكالمة"
+
+msgctxt "unsupported message"
+msgid "message"
+msgstr "رسالة"
+
+msgid "{sender}: {summary}"
+msgstr "{sender}: {summary}"
+
+msgid "{chat_name} · {account}"
+msgstr "{chat_name} · {account}"
+
+msgid "Could not open {path}: {error}. Open it from its folder instead."
+msgstr "تعذّر فتح {path}: {error}. افتحه من مجلده بدلًا من ذلك."
+
+msgid "Dark"
+msgstr "داكن"
+
+msgid "Light"
+msgstr "فاتح"
+
+msgid "Follow system"
+msgstr "حسب النظام"
+
+msgid "Add attachments"
+msgstr "إضافة مرفقات"
+
+msgid "Photo {}"
+msgstr "صورة {}"
+
+msgid "Attachment {}"
+msgstr "مرفق {}"
+
+msgid "Remove attachment"
+msgstr "إزالة المرفق"
+
+msgid "Discard attachments"
+msgstr "تجاهل المرفقات"
+
+msgid "Edit picture"
+msgstr "تعديل الصورة"
+
+msgid "Unblock contact"
+msgstr "إلغاء حظر جهة الاتصال"
+
+msgid "Block contact"
+msgstr "حظر جهة الاتصال"
+
+msgid "Block contact?"
+msgstr "حظر جهة الاتصال؟"
+
+msgid "Unblock contact?"
+msgstr "إلغاء حظر جهة الاتصال؟"
+
+msgid "Block {name}? You will no longer receive their direct messages or calls. This keeps your chat history."
+msgstr "هل تريد حظر {name}؟ لن تتلقى بعد الآن رسائله المباشرة أو مكالماته. سيبقى سجل الدردشة محفوظًا."
+
+msgid "Unblock {name}? You will be able to exchange messages and calls again."
+msgstr "هل تريد إلغاء حظر {name}؟ ستتمكنان من تبادل الرسائل والمكالمات مجددًا."
+
+msgid "Block"
+msgstr "حظر"
+
+msgid "Unblock"
+msgstr "إلغاء الحظر"
+
+msgid "Could not load blocked contacts."
+msgstr "تعذّر تحميل جهات الاتصال المحظورة."
+
+msgid "No blocked contacts"
+msgstr "لا توجد جهات اتصال محظورة"
+
+msgid "Turn the speaker on"
+msgstr "تشغيل مكبر الصوت"
+
+msgid "Turn the speaker off"
+msgstr "إيقاف مكبر الصوت"
+
+msgid "Choose a microphone"
+msgstr "اختر ميكروفونًا"
+
+msgid "Choose a speaker"
+msgstr "اختر مكبر صوت"
+
+msgid "Choose a camera"
+msgstr "اختر كاميرا"
+
+msgid "Save all messages stored on this computer. Missing history and attachments will not be downloaded."
+msgstr "حفظ جميع الرسائل المخزّنة على هذا الكمبيوتر. لن يتم تنزيل السجل والمرفقات غير الموجودة."
+
+msgid "Exported files are not encrypted. Locked chats cannot be exported."
+msgstr "الملفات المصدَّرة غير مشفَّرة. لا يمكن تصدير الدردشات المقفلة."
+
+msgid "Include downloaded attachments (ZIP)"
+msgstr "تضمين المرفقات المنزَّلة (ZIP)"
+
+msgid "Exporting…"
+msgstr "جارٍ التصدير…"
+
+msgid "{messages} messages, {files} attachments; {missing} unavailable"
+msgstr "{messages} رسالة، {files} مرفق؛ {missing} غير متاح"
+
+msgid "Export…"
+msgstr "تصدير…"
+
+msgid "All accounts"
+msgstr "جميع الحسابات"
+
+msgid "Back to chats"
+msgstr "العودة إلى الدردشات"
+
+msgid "Dock to screen side or float on top (Alt+P)"
+msgstr "تثبيت على جانب الشاشة أو تعويم في الأعلى (Alt+P)"
+
+msgid "Docked right (split screen) · Click to change (Alt+P)"
+msgstr "مثبّت يمينًا (تقسيم الشاشة) · انقر للتغيير (Alt+P)"
+
+msgid "Docked left (split screen) · Click to change (Alt+P)"
+msgstr "مثبّت يسارًا (تقسيم الشاشة) · انقر للتغيير (Alt+P)"
+
+msgid "Floating on top · Click to change (Alt+P)"
+msgstr "عائم في الأعلى · انقر للتغيير (Alt+P)"
+
+msgid "Focus on unread private messages"
+msgstr "التركيز على الرسائل الخاصة غير المقروءة"
+
+msgid "Dock right (split screen)"
+msgstr "تثبيت يمينًا (تقسيم الشاشة)"
+
+msgid "Dock left (split screen)"
+msgstr "تثبيت يسارًا (تقسيم الشاشة)"
+
+msgid "Float on top (phone size)"
+msgstr "تعويم في الأعلى (بحجم الهاتف)"
+
+msgid "Restore normal window"
+msgstr "استعادة النافذة العادية"
+
+msgid "Updates"
+msgstr "المستجدات"
+
+msgid "Communities"
+msgstr "المجتمعات"
+
+msgid "Search communities or groups"
+msgstr "البحث في المجتمعات أو المجموعات"
+
+msgid "New status"
+msgstr "حالة جديدة"
+
+msgid "Refresh communities"
+msgstr "تحديث المجتمعات"
+
+msgid "Hide the chat list (⌘B)"
+msgstr "إخفاء قائمة الدردشات (⌘B)"
+
+msgid "Hide the chat list (Ctrl+B)"
+msgstr "إخفاء قائمة الدردشات (Ctrl+B)"
+
+msgid "Unmute all channels"
+msgstr "إلغاء كتم جميع القنوات"
+
+msgid "Mute all channels"
+msgstr "كتم جميع القنوات"
+
+msgid "No unread chats"
+msgstr "لا توجد دردشات غير مقروءة"
+
+msgid "New messages from every account appear here."
+msgstr "تظهر الرسائل الجديدة من جميع الحسابات هنا."
+
+msgid "Nothing archived"
+msgstr "لا يوجد شيء مؤرشف"
+
+msgid "Archived chats appear here."
+msgstr "تظهر الدردشات المؤرشفة هنا."
+
+msgid "No private chats"
+msgstr "لا توجد دردشات خاصة"
+
+msgid "No channels"
+msgstr "لا توجد قنوات"
+
+msgid "No groups"
+msgstr "لا توجد مجموعات"
+
+msgid "Choose All to see every chat."
+msgstr "اختر «الكل» لعرض جميع الدردشات."
+
+msgid "Loading your chats"
+msgstr "جارٍ تحميل دردشاتك"
+
+msgid "Receiving history from your phone."
+msgstr "جارٍ تلقي السجل من هاتفك."
+
+msgid "No chats yet"
+msgstr "لا توجد دردشات بعد"
+
+msgid "Use New chat to message a contact or yourself."
+msgstr "استخدم «دردشة جديدة» لمراسلة جهة اتصال أو مراسلة نفسك."
+
+msgid "Announcements"
+msgstr "الإعلانات"
+
+msgid "Loading communities"
+msgstr "جارٍ تحميل المجتمعات"
+
+msgid "Fetching your WhatsApp Communities and subgroups…"
+msgstr "جارٍ جلب مجتمعات WhatsApp ومجموعاتها الفرعية…"
+
+msgid "No communities yet"
+msgstr "لا توجد مجتمعات بعد"
+
+msgid "Communities you participate in on WhatsApp appear here."
+msgstr "تظهر المجتمعات التي تشارك فيها على WhatsApp هنا."
+
+msgid "No matching communities"
+msgstr "لا توجد مجتمعات مطابقة"
+
+msgid "Try another community or group name."
+msgstr "جرّب اسم مجتمع أو مجموعة أخرى."
+
+msgid "Community"
+msgstr "مجتمع"
+
+msgid "View all"
+msgstr "عرض الكل"
+
+msgid "Not joined"
+msgstr "غير منضم"
+
+msgid "Back to communities"
+msgstr "العودة إلى المجتمعات"
+
+msgid "Choose a community on the left to inspect its announcements and groups."
+msgstr "اختر مجتمعًا من القائمة الجانبية لعرض إعلاناته ومجموعاته."
+
+msgid "Open Announcements"
+msgstr "فتح الإعلانات"
+
+msgid "Refreshing…"
+msgstr "جارٍ التحديث…"
+
+msgid "Refresh"
+msgstr "تحديث"
+
+msgid "Groups you're in"
+msgstr "المجموعات التي انضممت إليها"
+
+msgid "Groups you can join"
+msgstr "المجموعات التي يمكنك الانضمام إليها"
+
+msgid "Join"
+msgstr "انضمام"
+
+msgid "View community"
+msgstr "عرض المجتمع"
+
+msgid "Other groups"
+msgstr "مجموعات أخرى"
+
+msgid "{} group"
+msgid_plural "{} groups"
+msgstr[0] "{} مجموعة"
+msgstr[1] "مجموعة واحدة ({})"
+msgstr[2] "مجموعتان ({})"
+msgstr[3] "{} مجموعات"
+msgstr[4] "{} مجموعة"
+msgstr[5] "{} مجموعة"
+
+msgid "Community: {name}"
+msgstr "المجتمع: {name}"
+
+msgid "{name} is typing…"
+msgstr "{name} يكتب الآن…"
+
+msgid "{names} and {last} are typing…"
+msgstr "{names} و{last} يكتبون الآن…"
+
+msgid "typing…"
+msgstr "يكتب الآن…"
+
+msgid "Group"
+msgstr "مجموعة"
+
+msgid "Search chats"
+msgstr "البحث في الدردشات"
+
+msgid "No writable chats found"
+msgstr "لم يتم العثور على دردشات يمكن الكتابة فيها"
+
+msgid "A native WhatsApp client built with Rust, egui, fastframe and whatsapp-rust. Messages are end-to-end encrypted on this device."
+msgstr "عميل WhatsApp أصلي مبني باستخدام Rust وegui وfastframe وwhatsapp-rust. الرسائل مشفّرة تمامًا بين الطرفين على هذا الجهاز."
+
+msgid "Join the call?"
+msgstr "هل تريد الانضمام إلى المكالمة؟"
+
+msgid "This link joins a video call. Your microphone and camera turn on as you join."
+msgstr "يؤدي هذا الرابط إلى الانضمام لمكالمة فيديو. سيتم تشغيل الميكروفون والكاميرا فور انضمامك."
+
+msgid "This link joins a voice call. Your microphone turns on as you join."
+msgstr "يؤدي هذا الرابط إلى الانضمام لمكالمة صوتية. سيتم تشغيل الميكروفون فور انضمامك."
+
+msgid "Community info"
+msgstr "معلومات المجتمع"
+
+msgid "Muted"
+msgstr "مكتوم"
+
+msgid "Muted until {}"
+msgstr "مكتوم حتى {}"
+
+msgid "Read more"
+msgstr "قراءة المزيد"
+
+msgid "Rename"
+msgstr "إعادة التسمية"
+
+msgid "Add to contacts"
+msgstr "إضافة إلى جهات الاتصال"
+
+msgid "Pin"
+msgstr "تثبيت"
+
+msgid "Members ({})"
+msgstr "الأعضاء ({})"
+
+msgid "Members"
+msgstr "الأعضاء"
+
+msgid "View all ({} more)"
+msgid_plural "View all ({} more)"
+msgstr[0] "عرض الكل (المزيد: {})"
+msgstr[1] "عرض الكل (المزيد: {})"
+msgstr[2] "عرض الكل (المزيد: {})"
+msgstr[3] "عرض الكل (المزيد: {})"
+msgstr[4] "عرض الكل (المزيد: {})"
+msgstr[5] "عرض الكل (المزيد: {})"
+
+msgid "{} group in common"
+msgid_plural "{} groups in common"
+msgstr[0] "{} مجموعة مشتركة"
+msgstr[1] "مجموعة مشتركة واحدة ({})"
+msgstr[2] "مجموعتان مشتركتان ({})"
+msgstr[3] "{} مجموعات مشتركة"
+msgstr[4] "{} مجموعة مشتركة"
+msgstr[5] "{} مجموعة مشتركة"
+
+msgid "Search the open chat or the settings"
+msgstr "البحث في الدردشة المفتوحة أو الإعدادات"
+
+msgid "Walk the open chat's search results and jump to one"
+msgstr "التنقل بين نتائج البحث في الدردشة المفتوحة والانتقال إلى إحداها"
+
+msgid "Focus the message input"
+msgstr "التركيز على حقل كتابة الرسالة"
+
+msgid "Previous / next chat"
+msgstr "الدردشة السابقة / التالية"
+
+msgid "Previous / next chat, as in WhatsApp"
+msgstr "الدردشة السابقة / التالية، كما في WhatsApp"
+
+msgid "Open a chat by its position in the chat list"
+msgstr "فتح دردشة حسب ترتيبها في قائمة الدردشات"
+
+msgid "Edit the previous message (when the input is empty)"
+msgstr "تعديل الرسالة السابقة (عندما يكون حقل الإدخال فارغًا)"
+
+msgid "Send (Shift+Enter for a new line)"
+msgstr "إرسال (Shift+Enter لسطر جديد)"
+
+msgid "Dismiss the current action, close the chat, or return from search, Calls, Starred or Archived"
+msgstr "إلغاء الإجراء الحالي، أو إغلاق الدردشة، أو الرجوع من البحث أو المكالمات أو المميزة بنجمة أو المؤرشفة"
+
+msgid "New chat or message yourself"
+msgstr "دردشة جديدة أو مراسلة نفسك"
+
+msgid "Archive or unarchive the open chat"
+msgstr "أرشفة الدردشة المفتوحة أو إلغاء أرشفتها"
+
+msgid "Switch to the next linked number"
+msgstr "التبديل إلى الرقم المرتبط التالي"
+
+msgid "Paste text, or stage a picture from the clipboard"
+msgstr "لصق نص، أو تجهيز صورة من الحافظة"
+
+msgid "Copy the selected messages"
+msgstr "نسخ الرسائل المحددة"
+
+msgid "Collapse or expand the chat list"
+msgstr "طي قائمة الدردشات أو توسيعها"
+
+msgid "Jump to the newest message (when the input is empty)"
+msgstr "الانتقال إلى أحدث رسالة (عندما يكون حقل الإدخال فارغًا)"
+
+msgid "Go to the message list"
+msgstr "الانتقال إلى قائمة الرسائل"
+
+msgid "Move through messages (in the message list)"
+msgstr "التنقل بين الرسائل (في قائمة الرسائل)"
+
+msgid "Message menu (in the message list)"
+msgstr "قائمة الرسالة (في قائمة الرسائل)"
+
+msgid "Reply to the message (in the message list)"
+msgstr "الرد على الرسالة (في قائمة الرسائل)"
+
+msgid "React to the message (in the message list)"
+msgstr "التفاعل مع الرسالة (في قائمة الرسائل)"
+
+msgid "Copy the message (in the message list)"
+msgstr "نسخ الرسالة (في قائمة الرسائل)"
+
+msgid "Forward the message (in the message list)"
+msgstr "تحويل الرسالة (في قائمة الرسائل)"
+
+msgid "Delete the message for me (in the message list)"
+msgstr "حذف الرسالة لديّ (في قائمة الرسائل)"
+
+msgid "Delete the message for everyone (in the message list)"
+msgstr "حذف الرسالة لدى الجميع (في قائمة الرسائل)"
+
+msgid "Go to the replied message (in the message list)"
+msgstr "الانتقال إلى الرسالة التي تم الرد عليها (في قائمة الرسائل)"
+
+msgid "Scroll the open chat by a page"
+msgstr "تمرير الدردشة المفتوحة بمقدار صفحة"
+
+msgid "Top / bottom of the open chat (when the input is empty)"
+msgstr "أعلى / أسفل الدردشة المفتوحة (عندما يكون حقل الإدخال فارغًا)"
+
+msgid "Zoom in / out"
+msgstr "تكبير / تصغير"
+
+msgid "Reset zoom"
+msgstr "إعادة ضبط التكبير"
+
+msgid "Previous / next item in the media viewer"
+msgstr "العنصر السابق / التالي في عارض الوسائط"
+
+msgid "Keyboard shortcuts (? when not typing)"
+msgstr "اختصارات لوحة المفاتيح (? عند عدم الكتابة)"
+
+msgid "Lock ZapFast (with an app lock password)"
+msgstr "قفل ZapFast (بكلمة مرور قفل التطبيق)"
+
+msgid "Close the window (ZapFast remains in the tray)"
+msgstr "إغلاق النافذة (يبقى ZapFast في شريط النظام)"
+
+msgid "Quit"
+msgstr "إنهاء"
+
+msgid "Unread Private"
+msgstr "الخاصة غير المقروءة"
+
+msgid "Exit"
+msgstr "خروج"
+
+msgid "All caught up!"
+msgstr "قرأت كل شيء!"
+
+msgid "No unread private messages left."
+msgstr "لم تتبقَّ أي رسائل خاصة غير مقروءة."
+
+msgid "Back to Chats"
+msgstr "العودة إلى الدردشات"
+
+msgid "Open & Reply"
+msgstr "فتح والرد"
+
+msgid "← Deck"
+msgstr "← البطاقات"
+
+msgid "Last unread private chat"
+msgstr "آخر دردشة خاصة غير مقروءة"
+
+msgid "more unread private"
+msgstr "دردشات خاصة غير مقروءة أخرى"
+
+msgid "Exit focus mode"
+msgstr "الخروج من وضع التركيز"
+
+msgid "Next Unread"
+msgstr "غير المقروءة التالية"
+
+msgid "Finish →"
+msgstr "إنهاء →"
+
+msgid "Frequently Used"
+msgstr "الأكثر استخدامًا"
+
+msgid "Nothing matches"
+msgstr "لا توجد نتائج مطابقة"
+
+msgid "Smileys & Emotion"
+msgstr "الوجوه الضاحكة والمشاعر"
+
+msgid "People & Body"
+msgstr "الأشخاص والجسم"
+
+msgid "Animals & Nature"
+msgstr "الحيوانات والطبيعة"
+
+msgid "Food & Drink"
+msgstr "الطعام والشراب"
+
+msgid "Travel & Places"
+msgstr "السفر والأماكن"
+
+msgid "Activities"
+msgstr "الأنشطة"
+
+msgid "Objects"
+msgstr "الأشياء"
+
+msgid "Symbols"
+msgstr "الرموز"
+
+msgid "Flags"
+msgstr "الأعلام"
+
+msgid "Show the chat list (Ctrl+B)"
+msgstr "إظهار قائمة الدردشات (Ctrl+B)"
+
+msgid "Unread in every account"
+msgstr "غير المقروءة في جميع الحسابات"
+
+msgid "Close settings (Ctrl+,)"
+msgstr "إغلاق الإعدادات (Ctrl+,)"
+
+msgid "Settings (Ctrl+,)"
+msgstr "الإعدادات (Ctrl+,)"
+
+msgid "Back (Esc)"
+msgstr "رجوع (Esc)"
+
+msgid "Loading local themes…"
+msgstr "جارٍ تحميل السمات المحلية…"
+
+msgid "The selected theme is unavailable. Keeping the last usable appearance. See the log for details."
+msgstr "السمة المحددة غير متاحة. سيتم الإبقاء على آخر مظهر صالح للاستخدام. راجع السجل لمعرفة التفاصيل."
+
+msgid "The themes folder could not be read. See the log for details."
+msgstr "تعذّرت قراءة مجلد السمات. راجع السجل لمعرفة التفاصيل."
+
+msgid "The themes folder has more than 512 entries. Keep fewer files there to list the custom palettes."
+msgstr "يحتوي مجلد السمات على أكثر من 512 عنصرًا. أبقِ عددًا أقل من الملفات هناك لعرض لوحات الألوان المخصصة."
+
+msgid "Only 128 custom palettes can be listed. Keep fewer JSON files in the themes folder to see the rest."
+msgstr "يمكن عرض 128 لوحة ألوان مخصصة فقط. أبقِ عددًا أقل من ملفات JSON في مجلد السمات لرؤية البقية."
+
+msgid "The Omarchy palette could not be loaded. Keeping the last usable appearance. See the log for details."
+msgstr "تعذّر تحميل لوحة ألوان Omarchy. سيتم الإبقاء على آخر مظهر صالح للاستخدام. راجع السجل لمعرفة التفاصيل."
+
+msgid "Custom themes could not be loaded. Run zapfast reload-themes to try again."
+msgstr "تعذّر تحميل السمات المخصصة. شغّل zapfast reload-themes للمحاولة مرة أخرى."
+
+msgid "Audio and video"
+msgstr "الصوت والفيديو"
+
+msgid "For voice messages and calls."
+msgstr "للرسائل الصوتية والمكالمات."
+
+msgid "For voice messages, videos, sounds and calls. A sound already playing finishes where it started."
+msgstr "للرسائل الصوتية ومقاطع الفيديو والأصوات والمكالمات. أي صوت قيد التشغيل حاليًا سيكتمل عبر الجهاز الذي بدأ عليه."
+
+msgid "For video calls."
+msgstr "لمكالمات الفيديو."
+
+msgid "Keep deleted messages locally"
+msgstr "الاحتفاظ بالرسائل المحذوفة محليًا"
+
+msgid "Show a Deleted badge while keeping received text and media."
+msgstr "عرض شارة «محذوفة» مع الاحتفاظ بالنصوص والوسائط المستلمة."
+
+msgid "Open view-once media locally"
+msgstr "فتح وسائط العرض لمرة واحدة محليًا"
+
+msgid "Display view-once photos, videos and voice notes whenever media arrives."
+msgstr "عرض الصور ومقاطع الفيديو والرسائل الصوتية ذات العرض لمرة واحدة فور وصولها."
+
+msgid "Android Tablet companion mode (View-Once)"
+msgstr "وضع الجهاز المرافق Android Tablet (العرض لمرة واحدة)"
+
+msgid "Pair as an Android Tablet so WhatsApp servers deliver View-Once media instead of empty desktop stubs. Requires logging out and scanning QR once."
+msgstr "الاقتران كجهاز Android Tablet حتى ترسل خوادم WhatsApp وسائط العرض لمرة واحدة بدلًا من عناصر سطح المكتب الفارغة. يتطلب تسجيل الخروج ومسح رمز QR مرة واحدة."
+
+msgid "Show in the menu bar"
+msgstr "إظهار في شريط القوائم"
+
+msgid "Closing the window keeps ZapFast in the Dock. Quit with Ctrl+Q."
+msgstr "إغلاق النافذة يُبقي ZapFast في شريط Dock. للإنهاء، اضغط Ctrl+Q."
+
+msgid "Voice transcription model (free offline)"
+msgstr "نموذج تفريغ الرسائل الصوتية (مجاني دون إنترنت)"
+
+msgid "Downloads once on first use via whisper.cpp. Small balances Arabic accuracy and speed; Large-v3-Turbo gives the best Egyptian Arabic."
+msgstr "يُنزَّل مرة واحدة عند أول استخدام عبر whisper.cpp. يوازن Small بين دقة اللغة العربية والسرعة، بينما يوفّر Large-v3-Turbo أفضل دقة للهجة المصرية."
+
+msgid "Groq API key (optional fast transcription)"
+msgstr "مفتاح Groq API (تفريغ سريع اختياري)"
+
+msgid "Optional free key from console.groq.com for instant cloud Whisper-large-v3-turbo. Leave empty to use 100% free offline Whisper."
+msgstr "مفتاح مجاني اختياري من console.groq.com لتفريغ سحابي فوري عبر Whisper-large-v3-turbo. اتركه فارغًا لاستخدام Whisper المجاني بالكامل دون إنترنت."
+
+msgid "Back to settings"
+msgstr "العودة إلى الإعدادات"
+
+msgid "Set chat wallpaper"
+msgstr "تعيين خلفية الدردشة"
+
+msgid "Wallpaper preview"
+msgstr "معاينة الخلفية"
+
+msgid "not connected"
+msgstr "غير متصل"
+
+msgid "Green"
+msgstr "أخضر"
+
+msgid "Blue"
+msgstr "أزرق"
+
+msgid "Purple"
+msgstr "بنفسجي"
+
+msgid "Red"
+msgstr "أحمر"
+
+msgid "Olive"
+msgstr "زيتوني"
+
+msgid "Gray"
+msgstr "رمادي"
+
+msgid "Color"
+msgstr "اللون"
+
+msgid "My status"
+msgstr "حالتي"
+
+msgid "No updates"
+msgstr "لا توجد تحديثات"
+
+msgid "Status updates from your contacts, and the ones you post, appear here for 24 hours."
+msgstr "تظهر تحديثات الحالة من جهات اتصالك، وكذلك الحالات التي تنشرها، هنا لمدة 24 ساعة."
+
+msgid "Reading this account's status updates."
+msgstr "جارٍ قراءة تحديثات الحالة لهذا الحساب."
+
+msgid "1 update"
+msgstr "تحديث واحد"
+
+msgid "{count} updates"
+msgstr "{count} تحديثات"
+
+msgid "{count} new"
+msgstr "{count} جديد"
+
+msgid "Click a person to see their status. Updates disappear after 24 hours."
+msgstr "انقر على شخص لعرض حالته. تختفي التحديثات بعد 24 ساعة."
+
+msgid "Reshare status"
+msgstr "إعادة نشر الحالة"
+
+msgid "Previous"
+msgstr "السابق"
+
+msgid "reactions"
+msgstr "تفاعلات"
+
+msgid "Send quick reaction"
+msgstr "إرسال تفاعل سريع"
+
+msgid "Sent!"
+msgstr "تم الإرسال!"
+
+msgid "Reply to status…"
+msgstr "الرد على الحالة…"
+
+msgid "Send reply"
+msgstr "إرسال الرد"
+
+msgid "Liked (click to unlike)"
+msgstr "أعجبك (انقر لإلغاء الإعجاب)"
+
+msgid "Like status"
+msgstr "الإعجاب بالحالة"
+
+msgid "Downloading the picture…"
+msgstr "جارٍ تنزيل الصورة…"
+
+msgid "Could not download the picture"
+msgstr "تعذّر تنزيل الصورة"
+
+msgid "Downloading the video…"
+msgstr "جارٍ تنزيل الفيديو…"
+
+msgid "Could not download the video"
+msgstr "تعذّر تنزيل الفيديو"
+
+msgid "Remove the picture"
+msgstr "إزالة الصورة"
+
+msgid "Post"
+msgstr "نشر"
+
+msgid "Caption"
+msgstr "شرح"
+
+msgid "Video status"
+msgstr "حالة فيديو"
+
+msgid "Video status · Click to preview"
+msgstr "حالة فيديو · انقر للمعاينة"
+
+msgid "Remove the video"
+msgstr "إزالة الفيديو"
+
+msgid "Type a status"
+msgstr "اكتب حالة"
+
+msgid "Add a photo or video"
+msgstr "إضافة صورة أو فيديو"
+
+msgid "Status (Phone default)"
+msgstr "الحالة (إعداد الهاتف الافتراضي)"
+
+msgid "Status (All contacts)"
+msgstr "الحالة (جميع جهات الاتصال)"
+
+msgid "Except"
+msgstr "باستثناء"
+
+msgid "Only"
+msgstr "فقط"
+
+msgid "Choose who can see your status"
+msgstr "اختر من يمكنه رؤية حالتك"
+
+msgid "Status privacy"
+msgstr "خصوصية الحالة"
+
+msgid "Phone default"
+msgstr "إعداد الهاتف الافتراضي"
+
+msgid "My contacts (all)"
+msgstr "جهات اتصالي (الكل)"
+
+msgid "My contacts except…"
+msgstr "جهات اتصالي باستثناء…"
+
+msgid "Only share with…"
+msgstr "المشاركة فقط مع…"
+
+msgid "Search contacts…"
+msgstr "البحث في جهات الاتصال…"
+
+msgid "Done"
+msgstr "تم"
+
+msgid "The camera could not open"
+msgstr "تعذّر فتح الكاميرا"
+
+msgid "Opening the camera…"
+msgstr "جارٍ فتح الكاميرا…"
+
+msgid "Close (Esc)"
+msgstr "إغلاق (Esc)"
+
+msgid "Take photo (Enter)"
+msgstr "التقاط صورة (Enter)"
+
+msgid "Stop"
+msgstr "إيقاف"
+
+msgid "Voice message playing in {chat}"
+msgstr "رسالة صوتية قيد التشغيل في {chat}"
+
+msgid "{} unread chat"
+msgid_plural "{} unread chats"
+msgstr[0] "{} دردشة غير مقروءة"
+msgstr[1] "دردشة واحدة غير مقروءة ({})"
+msgstr[2] "دردشتان غير مقروءتين ({})"
+msgstr[3] "{} دردشات غير مقروءة"
+msgstr[4] "{} دردشة غير مقروءة"
+msgstr[5] "{} دردشة غير مقروءة"
+
+msgid "What's New"
+msgstr "أبرز التحديثات"
+
+msgid "See what's new"
+msgstr "عرض أبرز التحديثات"
+
+msgid "Arabic"
+msgstr "العربية"
+
+
+msgid "Fetch from phone"
+msgstr "جلب من الهاتف"
+
+msgid "Requesting View-Once media from your phone…"
+msgstr "جارٍ طلب وسائط العرض لمرة واحدة من هاتفك…"
+
+msgid "Show Status viewers & repeat views"
+msgstr "عرض مشاهدي الحالة وعدد مرات المشاهدة"
+
+msgid "Track who viewed your Status updates and how many times they viewed them, even if your own read receipts are off."
+msgstr "تتبّع من شاهد حالاتك وعدد مرات مشاهدتها لكل شخص، حتى لو كانت إشعارات القراءة لديك متوقفة."
+
+msgid "Show delivered Status contacts (hidden read receipts)"
+msgstr "عرض جهات التسليم للحالة (إشعارات القراءة المخفية)"
+
+msgid "List contacts whose phone received your Status while their read receipts are turned off, clearly marked as Delivered."
+msgstr "عرض الأشخاص الذين وصلت الحالة إلى هواتفهم رغم إخفاء إشعارات القراءة لديهم، مع وسم واضح «تم التسليم»."
+
+msgid "views"
+msgstr "مشاهدة"
+
+msgid "Viewers and repeat views"
+msgstr "المشاهدون وعدد مرات المشاهدة"
+
+msgid "Viewed by"
+msgstr "شاهدها"
+
+msgid "No viewers recorded yet."
+msgstr "لم تُسجّل مشاهدات بعد."
+
+msgid "Delivered · Read receipts hidden"
+msgstr "تم التسليم · إشعارات القراءة مخفية"

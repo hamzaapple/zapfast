@@ -220,7 +220,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     // it reaches the top-right corner, or above it when the window is narrow.
     // Measured where the row stands unscrolled, so scrolling moves it away.
     let page = ui.max_rect();
-    let column_width = (page.width() - 2.0 * SIDE_MARGIN).clamp(0.0, COLUMN_WIDTH);
+    let page_margin = if page.width() < 480.0 {
+        12.0
+    } else {
+        SIDE_MARGIN
+    };
+    let column_width = (page.width() - 2.0 * page_margin).clamp(0.0, COLUMN_WIDTH);
     let room = super::caption_room(
         ui.ctx(),
         Rect::from_min_size(
@@ -237,11 +242,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             // The column keeps a readable width and sits in the middle of a
-            // wide window instead of leaving the space on its right empty.
+            // wide window, while tightening its margin on narrow/docked windows.
             let full = ui.available_width();
-            let width = (full - 2.0 * SIDE_MARGIN).clamp(0.0, COLUMN_WIDTH);
+            let side_margin = if full < 480.0 { 12.0 } else { SIDE_MARGIN };
+            let width = (full - 2.0 * side_margin).clamp(0.0, COLUMN_WIDTH);
+            let offset_x = ((full - width) / 2.0).max(side_margin.min(full * 0.1));
             let column = Rect::from_min_size(
-                ui.cursor().min + vec2((full - width) / 2.0, TOP_MARGIN),
+                ui.cursor().min + vec2(offset_x, TOP_MARGIN),
                 vec2(width, ui.available_height()),
             );
             ui.ctx()
@@ -579,7 +586,7 @@ fn sections(app: &App) -> Vec<Section> {
                 let locale = app.locale;
                 let selected = app.account().settings.limit_notifications;
                 let response = egui::ComboBox::from_id_salt("limit_notifications")
-                    .selected_text(selected.label(locale))
+                    .selected_text(combo_text(ui, selected.label(locale)))
                     .width(200.0_f32.min(ui.available_width()))
                     .show_ui(ui, |ui| {
                         for limit in crate::settings::NotificationLimit::ALL {
@@ -710,6 +717,22 @@ fn sections(app: &App) -> Vec<Section> {
                 });
             }
         },
+    );
+    privacy.account_toggle(
+        translated(locale, "Show Status viewers & repeat views"),
+        translated(
+            locale,
+            "Track who viewed your Status updates and how many times they viewed them, even if your own read receipts are off.",
+        ),
+        |settings| &mut settings.show_status_viewers,
+    );
+    privacy.account_toggle(
+        translated(locale, "Show delivered Status contacts (hidden read receipts)"),
+        translated(
+            locale,
+            "List contacts whose phone received your Status while their read receipts are turned off, clearly marked as Delivered.",
+        ),
+        |settings| &mut settings.show_status_delivered,
     );
     app_lock_rows(app, &mut privacy);
     privacy.row(
@@ -878,7 +901,7 @@ fn sections(app: &App) -> Vec<Section> {
                 .hint_text("socks5h://127.0.0.1:9050")
                 .font(theme::regular(13.0))
                 .text_color(palette.text)
-                .desired_width(220.0),
+                .desired_width(220.0_f32.min(ui.available_width().max(120.0))),
         );
         if response.lost_focus() {
             app.actions.push(Action::SetProxy(draft.clone()));
@@ -905,7 +928,7 @@ fn sections(app: &App) -> Vec<Section> {
                 egui::TextEdit::singleline(&mut app.settings.giphy_key)
                     .font(theme::regular(13.0))
                     .text_color(palette.text)
-                    .desired_width(220.0),
+                    .desired_width(220.0_f32.min(ui.available_width().max(120.0))),
             );
             if response.changed() {
                 app.actions.push(Action::SettingsChanged);
@@ -921,8 +944,8 @@ fn sections(app: &App) -> Vec<Section> {
         move |ui, app| {
             use crate::settings::WhisperModel;
             let current = app.settings.whisper_model;
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                 for (model, label) in [
                     (WhisperModel::Base, "Base (60 MB)"),
                     (WhisperModel::Small, "Small (190 MB)"),
@@ -950,7 +973,7 @@ fn sections(app: &App) -> Vec<Section> {
                     .password(true)
                     .font(theme::regular(13.0))
                     .text_color(palette.text)
-                    .desired_width(220.0),
+                    .desired_width(220.0_f32.min(ui.available_width().max(120.0))),
             );
             if response.changed() {
                 app.actions.push(Action::SettingsChanged);
@@ -1136,7 +1159,7 @@ fn app_lock_rows(app: &App, privacy: &mut Section) {
             move |ui, app| {
                 let selected = app.settings.app_lock_after;
                 let response = egui::ComboBox::from_id_salt("app_lock_after")
-                    .selected_text(selected.label(app.locale))
+                    .selected_text(combo_text(ui, selected.label(app.locale)))
                     .width(200.0_f32.min(ui.available_width()))
                     .show_ui(ui, |ui| {
                         for after in crate::settings::AutoLock::ALL {
@@ -1263,7 +1286,12 @@ fn keyed(text: Text) -> Text {
 /// The theme menu and the button that opens the themes folder.
 fn theme_picker(ui: &mut egui::Ui, app: &mut App) {
     let palette = app.palette;
-    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+    let align = if ui.available_width() < 260.0 {
+        egui::Align::Min
+    } else {
+        egui::Align::Max
+    };
+    ui.with_layout(egui::Layout::top_down(align), |ui| {
         let selected = app
             .settings
             .custom_theme
@@ -1363,7 +1391,7 @@ fn font_picker(ui: &mut egui::Ui, app: &mut App) {
         FontChoice::Inter => choice.label().to_owned(),
     };
     let response = egui::ComboBox::from_id_salt("interface_font")
-        .selected_text(label(selected))
+        .selected_text(combo_text(ui, label(selected)))
         .width(200.0_f32.min(ui.available_width()))
         .show_ui(ui, |ui| {
             for choice in FontChoice::ALL {
@@ -1382,8 +1410,13 @@ fn language_picker(ui: &mut egui::Ui, app: &mut App) {
         Some(locale) => locale.label().to_owned(),
         None => crate::i18n::gettext(app.locale, "Auto").into_owned(),
     };
+    let selected_widget = fastframe_ui::bidi::label_text(
+        ui,
+        egui::RichText::new(label),
+        egui::TextWrapMode::Truncate,
+    );
     let response = egui::ComboBox::from_id_salt("interface_language")
-        .selected_text(label)
+        .selected_text(selected_widget)
         .width(200.0_f32.min(ui.available_width()))
         .show_ui(ui, |ui| {
             if theme_option(
@@ -2073,6 +2106,17 @@ fn about(app: &mut App, ui: &mut egui::Ui) {
         if theme::soft_button(
             ui,
             &palette,
+            Some(Icon::Star),
+            &crate::i18n::gettext(app.locale, "What's New"),
+            false,
+        )
+        .clicked()
+        {
+            app.actions.push(Action::ShowDialog(Dialog::WhatsNew));
+        }
+        if theme::soft_button(
+            ui,
+            &palette,
             Some(Icon::Keyboard),
             &crate::i18n::gettext(app.locale, "Keyboard shortcuts"),
             false,
@@ -2232,17 +2276,20 @@ fn sound_control(ui: &mut egui::Ui, app: &mut App, mention: bool) {
         app.actions.push(Action::PreviewSound(current.clone()));
     }
     let response = egui::ComboBox::from_id_salt(("notification-sound", mention))
-        .selected_text(selected)
+        .selected_text(combo_text(ui, selected))
         .width(170.0_f32.min(ui.available_width()))
         .show_ui(ui, |ui| {
             for (sound, name) in choices {
-                if ui.selectable_label(current == sound, name).clicked() {
+                if ui
+                    .selectable_label(current == sound, combo_text(ui, name))
+                    .clicked()
+                {
                     app.actions
                         .push(Action::SetNotificationSound { mention, sound });
                 }
             }
             if ui
-                .selectable_label(false, gettext(locale, "Choose a file…"))
+                .selectable_label(false, combo_text(ui, gettext(locale, "Choose a file…")))
                 .clicked()
             {
                 app.actions.push(Action::PickNotificationSound { mention });
@@ -2382,11 +2429,9 @@ fn device_picker(ui: &mut egui::Ui, app: &mut App, kind: DeviceKind) {
         DeviceKind::Camera => "settings-camera",
     };
     let response = egui::ComboBox::from_id_salt(salt)
-        .selected_text(device_label(
-            app.locale,
-            &app.settings.devices,
-            kind,
-            &listed,
+        .selected_text(combo_text(
+            ui,
+            device_label(app.locale, &app.settings.devices, kind, &listed),
         ))
         .width(240.0_f32.min(ui.available_width()))
         .truncate()
@@ -2406,6 +2451,11 @@ fn device_picker(ui: &mut egui::Ui, app: &mut App, kind: DeviceKind) {
 }
 
 /// Theme filenames can contain emoji, so paint them through the shared line renderer.
+/// Lays out a ComboBox label with proper bidi/RTL ordering for Arabic text.
+fn combo_text(ui: &egui::Ui, text: impl Into<String>) -> egui::WidgetText {
+    fastframe_ui::bidi::label_text(ui, egui::RichText::new(text), egui::TextWrapMode::Truncate)
+}
+
 fn theme_option(ui: &mut egui::Ui, palette: &theme::Palette, text: &str, selected: bool) -> bool {
     let response = ui.add(
         egui::Button::selectable(selected, " ").min_size(egui::vec2(ui.available_width(), 28.0)),

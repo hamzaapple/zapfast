@@ -567,6 +567,8 @@ pub struct Settings {
     /// Optional free Groq API key for ultra-fast cloud Whisper-large-v3-turbo
     /// transcription (empty uses 100% free local offline whisper.cpp).
     pub groq_api_key: String,
+    /// Last app version whose "What's New" showcase modal the user dismissed.
+    pub last_seen_whats_new: Option<String>,
 }
 
 /// Offline Whisper GGML model tier for free local voice note transcription.
@@ -754,6 +756,7 @@ impl Default for Settings {
             devices: DevicePreferences::default(),
             whisper_model: WhisperModel::default(),
             groq_api_key: String::new(),
+            last_seen_whats_new: None,
         }
     }
 }
@@ -1034,6 +1037,10 @@ pub struct AccountSettings {
     /// Register as an Android Tablet companion at pairing time so WhatsApp servers
     /// fan out View-Once media payloads instead of empty desktop stubs.
     pub view_once_companion_mode: bool,
+    /// Track and display who viewed your Status updates and how many times they viewed them.
+    pub show_status_viewers: bool,
+    /// Also list contacts whose phone received your Status while their read receipts are hidden.
+    pub show_status_delivered: bool,
     /// Audience override for Status updates posted from ZapFast.
     pub status_audience: StatusAudience,
 }
@@ -1056,6 +1063,8 @@ impl Default for AccountSettings {
             keep_revoked_messages: true,
             open_view_once: true,
             view_once_companion_mode: false,
+            show_status_viewers: true,
+            show_status_delivered: true,
             status_audience: StatusAudience::PhoneDefault,
         }
     }
@@ -1091,6 +1100,8 @@ impl AccountSettings {
             keep_revoked_messages: true,
             open_view_once: true,
             view_once_companion_mode: false,
+            show_status_viewers: true,
+            show_status_delivered: true,
             status_audience: StatusAudience::PhoneDefault,
         }
     }

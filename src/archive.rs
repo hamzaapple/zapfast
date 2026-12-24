@@ -299,7 +299,27 @@ CREATE TABLE IF NOT EXISTS voice_transcripts (
 CREATE TRIGGER IF NOT EXISTS delete_voice_transcripts AFTER DELETE ON messages BEGIN
     DELETE FROM voice_transcripts WHERE chat = OLD.chat AND id = OLD.id;
 END;
+-- Viewers and repeat view counts (plus delivery timestamps) for our own Status updates.
+CREATE TABLE IF NOT EXISTS status_views (
+    status_id TEXT NOT NULL,
+    viewer TEXT NOT NULL,
+    view_count INTEGER NOT NULL DEFAULT 0,
+    delivered_at INTEGER,
+    first_viewed_at INTEGER,
+    last_viewed_at INTEGER,
+    PRIMARY KEY (status_id, viewer)
+);
+CREATE INDEX IF NOT EXISTS status_views_by_status ON status_views (status_id, view_count DESC, last_viewed_at DESC);
 ";
+
+/// A locally recorded viewer or delivery receipt row for one of our own status updates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusViewerRow {
+    pub viewer: String,
+    pub view_count: u32,
+    pub last_viewed_at: Option<i64>,
+    pub delivered_at: Option<i64>,
+}
 
 const CHAT_COLUMNS: &str =
     "c.id, c.name, c.kind, c.last_activity, c.unread, c.archived, c.pinned, c.muted_until,
@@ -2638,6 +2658,69 @@ impl Archive {
         for row in rows {
             let (id, text) = row?;
             out.insert(id, text);
+        }
+        Ok(out)
+    }
+
+    /// Records a view (`Read`/`Played`, incrementing `view_count`) or delivery receipt
+    /// for one of our own status updates.
+    pub fn record_status_view(
+        &self,
+        status_id: &str,
+        viewer: &str,
+        viewed: bool,
+        at: i64,
+    ) -> Result<()> {
+        if viewed {
+            self.connection.execute(
+                "INSERT INTO status_views (status_id, viewer, view_count, first_viewed_at, last_viewed_at)
+                 VALUES (?1, ?2, 1, ?3, ?3)
+                 ON CONFLICT(status_id, viewer) DO UPDATE SET
+                    view_count = status_views.view_count + 1,
+                    first_viewed_at = COALESCE(status_views.first_viewed_at, excluded.first_viewed_at),
+                    last_viewed_at = MAX(COALESCE(status_views.last_viewed_at, 0), excluded.last_viewed_at)",
+                params![status_id, viewer, at],
+            )?;
+        } else {
+            self.connection.execute(
+                "INSERT INTO status_views (status_id, viewer, view_count, delivered_at)
+                 VALUES (?1, ?2, 0, ?3)
+                 ON CONFLICT(status_id, viewer) DO UPDATE SET
+                    delivered_at = COALESCE(status_views.delivered_at, excluded.delivered_at)",
+                params![status_id, viewer, at],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Loads recorded status viewers and delivery receipts for recent statuses.
+    pub fn status_views(&self) -> Result<std::collections::HashMap<String, Vec<StatusViewerRow>>> {
+        let cutoff = crate::util::now() - 48 * 3600;
+        let _ = self.connection.execute(
+            "DELETE FROM status_views WHERE COALESCE(last_viewed_at, delivered_at, 0) < ?1",
+            params![cutoff],
+        );
+        let mut statement = self.connection.prepare(
+            "SELECT status_id, viewer, view_count, last_viewed_at, delivered_at
+             FROM status_views
+             ORDER BY view_count DESC, COALESCE(last_viewed_at, delivered_at, 0) DESC",
+        )?;
+        let mut out: std::collections::HashMap<String, Vec<StatusViewerRow>> =
+            std::collections::HashMap::new();
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                StatusViewerRow {
+                    viewer: row.get(1)?,
+                    view_count: row.get::<_, i64>(2)?.max(0) as u32,
+                    last_viewed_at: row.get(3)?,
+                    delivered_at: row.get(4)?,
+                },
+            ))
+        })?;
+        for row in rows {
+            let (status_id, item) = row?;
+            out.entry(status_id).or_default().push(item);
         }
         Ok(out)
     }

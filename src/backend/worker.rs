@@ -5222,15 +5222,26 @@ impl Worker {
                     undecryptable.decrypt_fail_mode,
                 );
                 // whatsapp-rust skips automatic PDO resend for ViewOnce stubs by default;
-                // when open_view_once is enabled, ask our own primary phone to resend it.
+                // when open_view_once is enabled, wait briefly for our primary phone to save
+                // the view-once media, then request both PDO resend AND on-demand history sync
+                // (the same path that delivers View-Once media on re-link, without relinking!).
                 if undecryptable.unavailable_type == wa_events::UnavailableType::ViewOnce
                     && self.open_view_once
                     && let Some(client) = self.connected_client()
                 {
                     let info = Arc::new(undecryptable.info.clone());
+                    let chat_jid = undecryptable.info.source.chat.clone();
+                    let ts = undecryptable.info.timestamp.as_secs();
                     tokio::spawn(async move {
+                        tokio::time::sleep(Duration::from_secs(2)).await;
                         if let Err(err) = client.send_pdo_placeholder_resend_request(&info).await {
                             log::debug!("view-once PDO resend request not accepted: {err}");
+                        }
+                        if let Err(err) = client
+                            .fetch_message_history(&chat_jid, "", false, ts + 60, 10)
+                            .await
+                        {
+                            log::debug!("view-once on-demand history sync failed: {err}");
                         }
                     });
                 }
@@ -5907,6 +5918,19 @@ impl Worker {
             if !message_ids.contains(&target) {
                 message_ids.push(target);
             }
+        }
+        if receipt.source.chat.is_status_broadcast() {
+            let viewer = self.canonical(&receipt.source.sender);
+            if !viewer.is_empty() && !self.is_me(&viewer) {
+                let viewed = matches!(status, Delivery::Read | Delivery::Played);
+                for id in &message_ids {
+                    if let Err(error) = self.archive.record_status_view(id, &viewer, viewed, at) {
+                        log::warn!("could not record status view: {error}");
+                    }
+                }
+                self.emit_status_views();
+            }
+            return;
         }
         if ChatKind::from_id(&chat) == ChatKind::Group {
             let recipient = self.canonical(&receipt.source.sender);
@@ -7848,7 +7872,12 @@ impl Worker {
                     failed += 1;
                     log::warn!("could not store a history message: {error}");
                 } else {
-                    if live_location_changed || status_advanced {
+                    let view_once_recovered = history_view_once
+                        || (before
+                            .as_ref()
+                            .is_some_and(|b| matches!(b, Content::PhoneOnly { .. }))
+                            && !matches!(row.content, Content::PhoneOnly { .. }));
+                    if live_location_changed || status_advanced || view_once_recovered {
                         self.emit_message(&id, &row.id);
                     }
                     self.retire_local_call_twins(&row);
@@ -7859,6 +7888,7 @@ impl Worker {
                     }
                     if history_view_once {
                         let _ = self.archive.mark_view_once(&id, &row.id);
+                        self.emit_message_flags(&id);
                     }
                     if before.as_ref() != Some(&row.content)
                         && (before.as_ref().is_some_and(Content::listable)
@@ -8584,6 +8614,22 @@ impl Worker {
             Command::ReplyStatus { id, sender, text } => self.reply_status(id, sender, text),
             Command::ReactStatus { id, sender, emoji } => self.react_status(id, sender, emoji),
             Command::FetchStatusMedia { id } => self.fetch_status_media(id),
+            Command::FetchViewOnce {
+                chat,
+                id: _,
+                timestamp,
+            } => {
+                if let (Some(client), Some(jid)) = (self.connected_client(), Self::jid_of(&chat)) {
+                    tokio::spawn(async move {
+                        if let Err(err) = client
+                            .fetch_message_history(&jid, "", false, timestamp + 60, 15)
+                            .await
+                        {
+                            log::warn!("manual view-once history fetch failed: {err}");
+                        }
+                    });
+                }
+            }
             Command::TranscribeVoice {
                 chat,
                 id,

@@ -184,6 +184,10 @@ pub struct Account {
     pub status_reply_sent: Option<(String, std::time::Instant)>,
     /// Incoming likes/reactions on our own statuses: status_id -> Vec<(sender_id, display_name, emoji)>.
     pub status_reactions: HashMap<String, Vec<(String, String, String)>>,
+    /// Viewer & delivery receipts on our own statuses (including repeat view count).
+    pub status_views: HashMap<String, Vec<crate::model::StatusViewer>>,
+    /// Whether the Status viewers/reactions panel is open in `My status`.
+    pub status_viewers_open: bool,
     /// Whether the Status privacy/audience contact picker is open in the composer.
     pub status_audience_open: bool,
     /// Search filter inside the Status privacy contact picker.
@@ -390,6 +394,8 @@ impl Account {
             status_liked: HashMap::new(),
             status_reply_sent: None,
             status_reactions: HashMap::new(),
+            status_views: HashMap::new(),
+            status_viewers_open: false,
             status_audience_open: false,
             status_audience_search: String::new(),
             deleted_messages: HashMap::new(),

@@ -463,12 +463,39 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                     ui.add_space(super::rail::lights_overhang(ui.ctx()));
                 }
                 ui.add_space(room.left);
+                // A narrow window shows the list or the chat, not both;
+                // place the Back arrow logically on the left before the avatar.
+                if narrow {
+                    let back_glass = ui.painter().add(egui::Shape::Noop);
+                    let back_label = if app.page == crate::model::Page::Calls {
+                        crate::i18n::gettext(app.locale, "Back to the calls").into_owned()
+                    } else {
+                        crate::i18n::gettext(app.locale, "Back to chats").into_owned()
+                    };
+                    let back = theme::icon_button(
+                        ui,
+                        Icon::ArrowLeft,
+                        18.0,
+                        palette.secondary,
+                        palette.text,
+                        &back_label,
+                    )
+                    .tab_stop(Stop::Back);
+                    if palette.vibrant() {
+                        ui.painter()
+                            .set(back_glass, glass_button(&palette, back.rect));
+                    }
+                    ui.ctx()
+                        .data_mut(|data| data.insert_temp(back_button_id(), back.rect));
+                    if back.clicked() {
+                        app.actions.push(Action::CloseChat);
+                    }
+                    ui.add_space(if palette.vibrant() { BUTTON_GAP } else { 2.0 });
+                }
                 let picture = app.avatar(&chat.id);
                 let (subtitle, color) = subtitle(app, chat);
                 let call_here = app.call_live_here(&chat.id);
-                // More and Search, and Back in a narrow window, and the call
-                // buttons in a person's or a group's chat, each on its own
-                // glass with room around it on a vibrant window.
+                // More, Pin, and Search on the right, plus call buttons when callable.
                 let call_buttons = if callable(chat, app.me.as_deref())
                     && (call_here || !app.blocklist.contains(&chat.id))
                 {
@@ -479,7 +506,7 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                 let community = app.community_of_chat(chat).cloned();
                 let community_button = if community.is_some() { 1.0 } else { 0.0 };
                 let extra = room.right + caption_gap(room.right);
-                let buttons = if narrow { 4.0 } else { 3.0 } + call_buttons + community_button;
+                let buttons = 3.0 + call_buttons + community_button;
                 // In a narrow pane, or on vibrant glass, which takes more room,
                 // Search and the call buttons go into More rather than push
                 // the name under them.
@@ -1002,39 +1029,6 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                                 .show(|ui| {
                                     super::communities::switcher_popup(app, ui, comm, &chat.id);
                                 });
-                        }
-                    }
-                    // A narrow window shows the list or the chat, not both;
-                    // this is the way back to the list.
-                    if narrow {
-                        if palette.vibrant() {
-                            ui.add_space(BUTTON_GAP);
-                        }
-                        let back_glass = ui.painter().add(egui::Shape::Noop);
-                        // On the Calls tab the list underneath is the call
-                        // history.
-                        let back_label = if app.page == crate::model::Page::Calls {
-                            crate::i18n::gettext(app.locale, "Back to the calls").into_owned()
-                        } else {
-                            crate::i18n::gettext(app.locale, "Back to chats").into_owned()
-                        };
-                        let back = theme::icon_button(
-                            ui,
-                            Icon::ArrowLeft,
-                            18.0,
-                            palette.secondary,
-                            palette.text,
-                            &back_label,
-                        )
-                        .tab_stop(Stop::Back);
-                        if palette.vibrant() {
-                            ui.painter()
-                                .set(back_glass, glass_button(&palette, back.rect));
-                        }
-                        ui.ctx()
-                            .data_mut(|data| data.insert_temp(back_button_id(), back.rect));
-                        if back.clicked() {
-                            app.actions.push(Action::CloseChat);
                         }
                     }
                 });
@@ -9840,7 +9834,28 @@ fn content(
                     theme::icon(ui, Icon::Smartphone, 14.0, palette.dim);
                 },
                 |ui| {
-                    theme::text(ui, text, theme::regular(13.5), palette.secondary);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        theme::text(ui, text, theme::regular(13.5), palette.secondary);
+                        if *view_once {
+                            let label = gettext(view.locale, "Fetch from phone");
+                            if theme::soft_button(
+                                ui,
+                                &palette,
+                                Some(Icon::Refresh),
+                                label.as_ref(),
+                                false,
+                            )
+                            .clicked()
+                            {
+                                actions.push(Action::FetchViewOnce {
+                                    chat: view.chat.id.clone(),
+                                    message: message.id.clone(),
+                                    timestamp: message.timestamp,
+                                });
+                            }
+                        }
+                    });
                 },
             );
             None

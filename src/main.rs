@@ -844,7 +844,7 @@ impl eframe::App for Shell {
 
     /// Saves essential state before the window closes.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        zapfast::appbar::undock();
+        zapfast::appbar::undock_sync();
         self.app.save_state();
     }
 }
@@ -872,32 +872,33 @@ impl Shell {
                 app.native_hwnd = win.hwnd.get() as usize;
             }
             if let Some(mode) = app.dock_apply_pending.take() {
+                let scale = ctx.pixels_per_point();
                 match mode {
                     zapfast::appbar::WindowDockMode::DockedRight => {
-                        let ok = zapfast::appbar::dock(
-                            app.native_hwnd,
-                            true,
-                            400.0,
-                            ctx.pixels_per_point(),
-                        );
+                        let ok = zapfast::appbar::dock(app.native_hwnd, true, 400.0, scale);
                         if !ok {
                             app.window_dock = zapfast::appbar::WindowDockMode::PinnedFloat;
                         }
                     }
                     zapfast::appbar::WindowDockMode::DockedLeft => {
-                        let ok = zapfast::appbar::dock(
-                            app.native_hwnd,
-                            false,
-                            400.0,
-                            ctx.pixels_per_point(),
-                        );
+                        let ok = zapfast::appbar::dock(app.native_hwnd, false, 400.0, scale);
                         if !ok {
                             app.window_dock = zapfast::appbar::WindowDockMode::PinnedFloat;
                         }
                     }
-                    zapfast::appbar::WindowDockMode::Normal
-                    | zapfast::appbar::WindowDockMode::PinnedFloat => {
-                        zapfast::appbar::undock();
+                    zapfast::appbar::WindowDockMode::PinnedFloat => {
+                        zapfast::appbar::float_phone(app.native_hwnd, 400.0, scale);
+                    }
+                    zapfast::appbar::WindowDockMode::Normal => {
+                        let restore = app.window_restore_bounds.take().map(|(size, pos)| {
+                            zapfast::appbar::RestoreBounds {
+                                width: size.x,
+                                height: size.y,
+                                x: pos.map(|p| p.x),
+                                y: pos.map(|p| p.y),
+                            }
+                        });
+                        zapfast::appbar::undock_and_restore(app.native_hwnd, restore, scale);
                     }
                 }
             }

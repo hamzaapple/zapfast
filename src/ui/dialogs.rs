@@ -33,6 +33,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             ui.set_width(match dialog {
                 Dialog::Shortcuts => shortcuts_width(ui.ctx().content_rect().width()),
                 Dialog::About => 380.0,
+                Dialog::WhatsNew => super::whats_new::width(ui.ctx().content_rect().width()),
                 Dialog::ConfirmUnlink => 380.0,
                 Dialog::ConfirmRemoveAccount(_) => 380.0,
                 Dialog::ConfirmClearMediaCache(_) => 380.0,
@@ -95,6 +96,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 Dialog::Labels => super::labels::manager(app, ui, &palette),
                 Dialog::Shortcuts => shortcuts(app, ui),
                 Dialog::About => about(app, ui),
+                Dialog::WhatsNew => super::whats_new::show(app, ui),
                 Dialog::ConfirmUnlink => confirm_unlink(app, ui),
                 Dialog::ConfirmRemoveAccount(id) => confirm_remove(app, ui, id),
                 Dialog::ConfirmClearMediaCache(id) => confirm_clear_media(app, ui, id),
@@ -1226,6 +1228,17 @@ fn about(app: &mut App, ui: &mut egui::Ui) {
     );
     ui.add_space(6.0);
     ui.horizontal(|ui| {
+        if theme::link(
+            ui,
+            crate::i18n::gettext(app.locale, "What's New"),
+            theme::medium(13.0),
+            palette.accent,
+        )
+        .clicked()
+        {
+            app.actions.push(Action::ShowDialog(Dialog::WhatsNew));
+        }
+        theme::text(ui, "·", theme::regular(13.0), palette.dim);
         if theme::link(
             ui,
             crate::i18n::gettext(app.locale, "Source code"),

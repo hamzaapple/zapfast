@@ -2338,6 +2338,19 @@ pub enum Page {
     Wallpaper,
 }
 
+/// One contact who viewed (or received) one of our own status updates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusViewer {
+    pub id: ChatId,
+    pub name: String,
+    /// Number of confirmed view (`Read`/`Played`) receipts from this viewer (`0` = delivered only).
+    pub view_count: u32,
+    /// Last confirmed view timestamp (Unix seconds), if viewed.
+    pub last_viewed_at: Option<i64>,
+    /// Delivery timestamp (Unix seconds), if delivered.
+    pub delivered_at: Option<i64>,
+}
+
 /// One status update in the account's status feed. Statuses live for 24
 /// hours after they are posted; the worker prunes the ones past that.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -3345,6 +3358,7 @@ pub struct InfoPanel {
 pub enum Dialog {
     Shortcuts,
     About,
+    WhatsNew,
     ConfirmUnlink,
     ConfirmRemoveAccount(AccountId),
     /// Confirms emptying one account's media cache.
@@ -3706,6 +3720,12 @@ pub enum Action {
         chat: ChatId,
         message: String,
         path: PathBuf,
+    },
+    /// Manually asks the primary phone for recent chat history to recover a View-Once message.
+    FetchViewOnce {
+        chat: ChatId,
+        message: String,
+        timestamp: i64,
     },
     /// Answers the ringing incoming call.
     AnswerCall,
