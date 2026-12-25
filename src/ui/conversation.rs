@@ -9834,28 +9834,7 @@ fn content(
                     theme::icon(ui, Icon::Smartphone, 14.0, palette.dim);
                 },
                 |ui| {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 4.0;
-                        theme::text(ui, text, theme::regular(13.5), palette.secondary);
-                        if *view_once {
-                            let label = gettext(view.locale, "Fetch from phone");
-                            if theme::soft_button(
-                                ui,
-                                &palette,
-                                Some(Icon::Refresh),
-                                label.as_ref(),
-                                false,
-                            )
-                            .clicked()
-                            {
-                                actions.push(Action::FetchViewOnce {
-                                    chat: view.chat.id.clone(),
-                                    message: message.id.clone(),
-                                    timestamp: message.timestamp,
-                                });
-                            }
-                        }
-                    });
+                    theme::text(ui, text, theme::regular(13.5), palette.secondary);
                 },
             );
             None

@@ -3721,12 +3721,6 @@ pub enum Action {
         message: String,
         path: PathBuf,
     },
-    /// Manually asks the primary phone for recent chat history to recover a View-Once message.
-    FetchViewOnce {
-        chat: ChatId,
-        message: String,
-        timestamp: i64,
-    },
     /// Answers the ringing incoming call.
     AnswerCall,
     /// Declines the ringing incoming call.

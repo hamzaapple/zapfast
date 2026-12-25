@@ -956,11 +956,11 @@ impl Worker {
         self.emit(Event::StatusReplied { id, sender });
     }
 
-    /// Sends or clears an official WhatsApp Status Like (`💚`) on a contact's status update.
-    ///
-    /// Dispatches through `client.status().send_raw(...)` on `status@broadcast` (with
-    /// `[author_jid]` recipients so both the poster's phone and our own phone receive the
-    /// status reaction cleanly under LID addressing), with a fallback to `send_reaction_raw`.
+    /// Sends or clears an official WhatsApp Status Like (`💚`) on a contact's
+    /// status update using `whatsapp-rust`'s native `status@broadcast` reaction
+    /// path (`WAWebSendReactionMsgAction` parity: single pairwise DM-addon
+    /// fanout to the author's devices + our own devices, zero SenderKey
+    /// `status().send_raw` broadcast hacks and zero retries).
     pub(super) fn react_status(&mut self, id: String, sender: ChatId, emoji: String) {
         let (Some(client), Some(sender_jid)) = (self.connected_client(), Self::jid_of(&sender))
         else {
@@ -969,13 +969,10 @@ impl Worker {
             ));
             return;
         };
-        // Prefer the poster's LID in key.participant because post-LID-migration status
-        // updates on status@broadcast are addressed by LID.
         let participant_jid = if sender_jid.is_pn() {
-            self.alt_jid(&sender_jid)
-                .unwrap_or_else(|| sender_jid.clone())
+            self.alt_jid(&sender_jid).unwrap_or(sender_jid)
         } else {
-            sender_jid.clone()
+            sender_jid
         };
         let status_jid = Jid::status_broadcast();
         let key = {
@@ -987,44 +984,8 @@ impl Worker {
             proto
         };
         let sent_emoji = emoji.clone();
-        let reaction_msg = whatsapp_rust::wacore::proto_helpers::build_reaction_message(
-            key.clone(),
-            &sent_emoji,
-            crate::util::now() * 1000,
-        );
         tokio::spawn(async move {
-            let recipients = [sender_jid.clone()];
-            let options = whatsapp_rust::StatusSendOptions::default();
-            let first = client
-                .status()
-                .send_raw(reaction_msg.clone(), &recipients, options.clone())
-                .await;
-            let result = match first {
-                Ok(ok) => Ok(ok),
-                Err(first_err) => {
-                    log::debug!(
-                        "status reaction send_raw failed, retrying with refreshed devices: {first_err}"
-                    );
-                    match client
-                        .status()
-                        .send_raw(
-                            reaction_msg,
-                            &recipients,
-                            options.with_device_freshness(whatsapp_rust::Freshness::Refresh),
-                        )
-                        .await
-                    {
-                        Ok(ok) => Ok(ok),
-                        Err(second_err) => {
-                            log::debug!(
-                                "status reaction send_raw retry failed ({second_err}), falling back to send_reaction_raw"
-                            );
-                            client.send_reaction_raw(status_jid, key, &sent_emoji).await
-                        }
-                    }
-                }
-            };
-            if let Err(error) = result {
+            if let Err(error) = client.send_reaction_raw(status_jid, key, &sent_emoji).await {
                 log::warn!("could not send a status reaction: {error}");
             }
         });

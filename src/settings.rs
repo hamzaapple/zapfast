@@ -1034,9 +1034,6 @@ pub struct AccountSettings {
     pub keep_revoked_messages: bool,
     /// Unwrap and show view-once media locally whenever the media payload arrives.
     pub open_view_once: bool,
-    /// Register as an Android Tablet companion at pairing time so WhatsApp servers
-    /// fan out View-Once media payloads instead of empty desktop stubs.
-    pub view_once_companion_mode: bool,
     /// Track and display who viewed your Status updates and how many times they viewed them.
     pub show_status_viewers: bool,
     /// Also list contacts whose phone received your Status while their read receipts are hidden.
@@ -1062,7 +1059,6 @@ impl Default for AccountSettings {
             chat_privacy: std::collections::BTreeMap::new(),
             keep_revoked_messages: true,
             open_view_once: true,
-            view_once_companion_mode: false,
             show_status_viewers: true,
             show_status_delivered: true,
             status_audience: StatusAudience::PhoneDefault,
@@ -1099,7 +1095,6 @@ impl AccountSettings {
             chat_privacy: std::collections::BTreeMap::new(),
             keep_revoked_messages: true,
             open_view_once: true,
-            view_once_companion_mode: false,
             show_status_viewers: true,
             show_status_delivered: true,
             status_audience: StatusAudience::PhoneDefault,

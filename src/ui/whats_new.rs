@@ -53,11 +53,11 @@ const HIGHLIGHTS: &[Highlight] = &[
     },
     Highlight {
         icon: Icon::ViewOnce,
-        badge: "1×",
-        title_en: "View-Once Media Unlock",
-        desc_en: "Open view-once photos and videos locally with automatic PDO resend requests, plus an optional Android Tablet companion mode in Settings -> Privacy for direct server delivery.",
-        title_ar: "فتح وسائط العرض لمرة واحدة (View-Once)",
-        desc_ar: "عرض صور وفيديوهات المشاهدة لمرة واحدة محلياً مع طلب إعادة إرسال تلقائي، بالإضافة لوضع Android Tablet Companion الاختياري في إعدادات الخصوصية.",
+        badge: "Safe",
+        title_en: "Safe Local View-Once Display",
+        desc_en: "Passively displays any view-once photo or video that arrives with media locally — strictly protocol-safe with zero spoofed device identity and zero unauthorized server requests.",
+        title_ar: "عرض محلي آمن للـ View-Once",
+        desc_ar: "يعرض محلياً أي وسائط مشاهدة لمرة واحدة تصل معها بياناتها بدون أي انتحال لهوية جهاز أو طلبات مخالفة لسيرفر واتساب لحماية حسابك بالكامل.",
     },
     Highlight {
         icon: Icon::Inbox,

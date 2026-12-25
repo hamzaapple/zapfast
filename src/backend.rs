@@ -301,7 +301,6 @@ pub enum Command {
     SetLocalPrivacy {
         keep_revoked: bool,
         open_view_once: bool,
-        view_once_companion: bool,
     },
     /// Marks a chat with nothing pending as unread, here and on the phone.
     MarkUnread(ChatId),
@@ -658,12 +657,6 @@ pub enum Command {
     /// Fetches a status's media from its stored protobuf.
     FetchStatusMedia {
         id: String,
-    },
-    /// Requests recent chat history from the primary phone to recover a View-Once media payload.
-    FetchViewOnce {
-        chat: ChatId,
-        id: String,
-        timestamp: i64,
     },
     /// Transcribes a downloaded voice message using free offline Whisper or optional Groq API.
     TranscribeVoice {

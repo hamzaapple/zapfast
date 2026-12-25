@@ -9202,27 +9202,6 @@ impl App {
                     });
                 }
             }
-            Action::FetchViewOnce {
-                chat,
-                message,
-                timestamp,
-            } => {
-                self.backend.send(Command::FetchViewOnce {
-                    chat,
-                    id: message,
-                    timestamp,
-                });
-                let msg = crate::i18n::gettext(
-                    self.locale,
-                    "Requesting View-Once media from your phone…",
-                )
-                .into_owned();
-                self.toasts.push(Toast {
-                    message: msg,
-                    kind: ToastKind::Info,
-                    created: Instant::now(),
-                });
-            }
             Action::NavigateBack => self.navigate_back(ctx),
             Action::NavigateForward => self.navigate_forward(ctx),
             Action::StartChat {

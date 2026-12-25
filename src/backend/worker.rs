@@ -1497,7 +1497,6 @@ pub async fn run(
         forward_queue: None,
         keep_revoked: local_settings.keep_revoked_messages,
         open_view_once: local_settings.open_view_once,
-        view_once_companion: local_settings.view_once_companion_mode,
     };
     worker.load_state();
     worker.backfill();
@@ -1943,8 +1942,6 @@ struct Worker {
     keep_revoked: bool,
     /// Unwrap incoming view-once media locally whenever the media payload arrives.
     open_view_once: bool,
-    /// Link as an Android Tablet companion so WhatsApp servers fan out View-Once media.
-    view_once_companion: bool,
     /// Private content may reach the UI.
     privacy_ready: bool,
     /// Phone lock state is known to be mirrored in the archive.
@@ -3986,21 +3983,13 @@ impl Worker {
             None => builder
                 .with_transport_factory(crate::transport::HappyEyeballsTransportFactory::new()),
         };
-        let (os_name, platform_type) = if self.view_once_companion {
-            (
-                "Android Tablet".to_owned(),
-                wa::device_props::PlatformType::ANDROID_TABLET,
-            )
-        } else {
-            (device_name(), wa::device_props::PlatformType::DESKTOP)
-        };
         let bot = builder
             // WhatsApp reads the linked-device name, version, and icon at pairing.
             .with_device_props(
                 DevicePropsOverride::new()
-                    .with_os(os_name)
+                    .with_os(device_name())
                     .with_version(app_version())
-                    .with_platform_type(platform_type),
+                    .with_platform_type(wa::device_props::PlatformType::DESKTOP),
             )
             .with_event_handler(UiEvents {
                 sender,
@@ -5221,36 +5210,6 @@ impl Worker {
                     undecryptable.unavailable_type,
                     undecryptable.decrypt_fail_mode,
                 );
-                // whatsapp-rust skips automatic PDO resend for ViewOnce stubs by default;
-                // when open_view_once is enabled, wait briefly for our primary phone to save
-                // the view-once media, then request both PDO resend AND FULL_HISTORY_SYNC_ON_DEMAND
-                // (the exact protocol that delivers View-Once media without relinking!).
-                if undecryptable.unavailable_type == wa_events::UnavailableType::ViewOnce
-                    && self.open_view_once
-                    && let Some(client) = self.connected_client()
-                {
-                    let info = Arc::new(undecryptable.info.clone());
-                    let ts = undecryptable.info.timestamp.as_secs();
-                    let from_ts = ts.saturating_sub(300) as u64;
-                    tokio::spawn(async move {
-                        tokio::time::sleep(Duration::from_secs(2)).await;
-                        match client.send_pdo_placeholder_resend_request(&info).await {
-                            Ok(()) => log::info!("view-once PDO resend sent for {}", info.id),
-                            Err(err) => log::info!("view-once PDO resend not accepted: {err}"),
-                        }
-                        match client
-                            .request_full_history_sync(Some(from_ts), Some(1))
-                            .await
-                        {
-                            Ok(req_id) => log::info!(
-                                "view-once full history sync on-demand sent (req={req_id}, from={from_ts})"
-                            ),
-                            Err(err) => {
-                                log::warn!("view-once full history sync on-demand failed: {err}")
-                            }
-                        }
-                    });
-                }
             }
             E::Receipt(receipt) => self.on_receipt(receipt),
             E::ChatPresence(presence) => {
@@ -8620,60 +8579,6 @@ impl Worker {
             Command::ReplyStatus { id, sender, text } => self.reply_status(id, sender, text),
             Command::ReactStatus { id, sender, emoji } => self.react_status(id, sender, emoji),
             Command::FetchStatusMedia { id } => self.fetch_status_media(id),
-            Command::FetchViewOnce {
-                chat,
-                id,
-                timestamp,
-            } => {
-                if let Some(client) = self.connected_client() {
-                    // Find a newer message in this chat to anchor `fetch_message_history`
-                    // (WhatsApp phones require a real anchor msg_id and slice backwards from it).
-                    let newer_anchor =
-                        self.archive
-                            .messages(&chat, None, 10)
-                            .ok()
-                            .and_then(|rows| {
-                                rows.into_iter()
-                                    .rev()
-                                    .find(|m| m.id != id && m.timestamp >= timestamp)
-                            });
-                    let jid = Self::jid_of(&chat);
-                    let from_ts = timestamp.saturating_sub(300).max(1) as u64;
-                    tokio::spawn(async move {
-                        if let (Some(jid), Some(anchor)) = (jid, newer_anchor) {
-                            match client
-                                .fetch_message_history(
-                                    &jid,
-                                    &anchor.id,
-                                    anchor.from_me,
-                                    anchor.timestamp,
-                                    10,
-                                )
-                                .await
-                            {
-                                Ok(req) => log::info!(
-                                    "view-once anchored history fetch sent (req={req}, anchor={})",
-                                    anchor.id
-                                ),
-                                Err(err) => {
-                                    log::warn!("view-once anchored history fetch failed: {err}");
-                                }
-                            }
-                        }
-                        match client
-                            .request_full_history_sync(Some(from_ts), Some(1))
-                            .await
-                        {
-                            Ok(req) => log::info!(
-                                "view-once manual full history sync sent (req={req}, from={from_ts})"
-                            ),
-                            Err(err) => {
-                                log::warn!("view-once manual full history sync failed: {err}");
-                            }
-                        }
-                    });
-                }
-            }
             Command::TranscribeVoice {
                 chat,
                 id,
@@ -8884,11 +8789,9 @@ impl Worker {
             Command::SetLocalPrivacy {
                 keep_revoked,
                 open_view_once,
-                view_once_companion,
             } => {
                 self.keep_revoked = keep_revoked;
                 self.open_view_once = open_view_once;
-                self.view_once_companion = view_once_companion;
                 if open_view_once {
                     self.restore_view_once_media();
                 }
@@ -24100,7 +24003,6 @@ mod receipt_tests {
             forward_queue: None,
             keep_revoked: false,
             open_view_once: false,
-            view_once_companion: false,
         };
         worker.archive.set_meta("me_pn", ME).unwrap();
         (worker, events_rx, inbox, wa_events)
