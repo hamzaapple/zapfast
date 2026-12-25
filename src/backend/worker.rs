@@ -1509,6 +1509,7 @@ pub async fn run(
     worker.backfill_hd_copies();
     worker.backfill_group_status_mentions();
     worker.backfill_interactive();
+    worker.backfill_recovered_messages();
     worker.adopt_broadcast_lists();
     worker.relocate_media();
     discard_attachment_staging(&worker.dirs.media_cache_dir());
@@ -3900,6 +3901,71 @@ impl Worker {
             group_status_mention,
             "group status mentions",
         );
+    }
+
+    /// Re-classifies archived `Unsupported (message)` rows using expanded wrapper
+    /// peeling and reshare/text/invite/music classifiers, removing newly recognised
+    /// dual-upload/overlay duplicates and upgrading real messages in place.
+    fn backfill_recovered_messages(&mut self) {
+        const KEY: &str = "hamza_unsupported_recovery_v1";
+        if self.archive.meta(KEY).ok().flatten().as_deref() == Some("1") {
+            return;
+        }
+        let rows = match self.archive.unsupported_with_raw() {
+            Ok(rows) => rows,
+            Err(error) => {
+                log::warn!("could not read archived unsupported messages for recovery: {error}");
+                return;
+            }
+        };
+        let mut upgraded = 0usize;
+        let mut removed = 0usize;
+        let mut failed = false;
+        for (chat, id, raw) in rows {
+            let Ok(message) = wa::Message::decode_from_slice(&raw) else {
+                continue;
+            };
+            let base = message.base_message();
+            match classify_for(&message, self.open_view_once).map(|(c, _)| c) {
+                None => match self.archive.delete_message(&chat, &id) {
+                    Ok(_) => removed += 1,
+                    Err(error) => {
+                        log::warn!("could not remove hidden unsupported message: {error}");
+                        failed = true;
+                    }
+                },
+                Some(mut content) if !matches!(content, Content::Unsupported { .. }) => {
+                    if let Ok(Some(old)) = self.archive.message(&chat, &id) {
+                        content.keep_local_paths(&old.content);
+                    }
+                    let thumb = thumbnail_of(base);
+                    match self.archive.set_derived(
+                        &chat,
+                        &id,
+                        &content,
+                        &self.mentions_of(&recorded_mention_ids(base)),
+                        thumb.as_deref(),
+                        forwarded_of(base),
+                    ) {
+                        Ok(_) => upgraded += 1,
+                        Err(error) => {
+                            log::warn!("could not upgrade unsupported message: {error}");
+                            failed = true;
+                        }
+                    }
+                }
+                Some(_) => {}
+            }
+        }
+        if !failed {
+            let _ = self.archive.set_meta(KEY, "1");
+        }
+        if upgraded > 0 || removed > 0 {
+            log::info!(
+                "recovered {upgraded} previously unsupported messages and removed {removed} hidden copies"
+            );
+            self.emit_chats();
+        }
     }
 
     /// Removes, once (`key` records it), the archived unsupported messages
@@ -12146,7 +12212,11 @@ impl Worker {
             }
         };
         let (downloadable, mime, file_name): (Box<dyn Downloadable>, String, Option<String>) =
-            if let Some(image) = base.image_message.as_option() {
+            if let Some(image) = base
+                .image_message
+                .as_option()
+                .or(base.instant_image_message.as_option())
+            {
                 (
                     Box::new(image.clone()),
                     image.mimetype.clone().unwrap_or_default(),
@@ -12156,6 +12226,7 @@ impl Worker {
                 .video_message
                 .as_option()
                 .or(base.ptv_message.as_option())
+                .or(base.instant_video_message.as_option())
             {
                 (
                     Box::new(video.clone()),
@@ -15061,13 +15132,18 @@ fn context_of(base: &wa::Message) -> Option<&wa::ContextInfo> {
     if let Some(text) = base.extended_text_message.as_option() {
         return text.context_info.as_option();
     }
-    if let Some(image) = base.image_message.as_option() {
+    if let Some(image) = base
+        .image_message
+        .as_option()
+        .or(base.instant_image_message.as_option())
+    {
         return image.context_info.as_option();
     }
     if let Some(video) = base
         .video_message
         .as_option()
         .or(base.ptv_message.as_option())
+        .or(base.instant_video_message.as_option())
     {
         return video.context_info.as_option();
     }
@@ -15132,12 +15208,17 @@ fn forwarded_of(base: &wa::Message) -> bool {
 
 /// Extracts the attachment or link-preview thumbnail.
 fn thumbnail_of(base: &wa::Message) -> Option<Vec<u8>> {
-    let bytes = if let Some(image) = base.image_message.as_option() {
+    let bytes = if let Some(image) = base
+        .image_message
+        .as_option()
+        .or(base.instant_image_message.as_option())
+    {
         image.jpeg_thumbnail.clone()
     } else if let Some(video) = base
         .video_message
         .as_option()
         .or(base.ptv_message.as_option())
+        .or(base.instant_video_message.as_option())
     {
         video.jpeg_thumbnail.clone()
     } else if let Some(document) = base.document_message.as_option() {
@@ -15148,6 +15229,12 @@ fn thumbnail_of(base: &wa::Message) -> Option<Vec<u8>> {
         live.jpeg_thumbnail.clone()
     } else if let Some(text) = base.extended_text_message.as_option() {
         text.jpeg_thumbnail.clone()
+    } else if let Some(quoted) = base.status_quoted_message.as_option() {
+        quoted.thumbnail.clone()
+    } else if let Some(invite) = base.newsletter_admin_invite_message.as_option() {
+        invite.jpeg_thumbnail.clone()
+    } else if let Some(invite) = base.newsletter_follower_invite_message_v2.as_option() {
+        invite.jpeg_thumbnail.clone()
     } else {
         interactive::image(base).and_then(|image| image.jpeg_thumbnail.clone())
     };
@@ -15318,24 +15405,40 @@ pub(crate) trait BaseMessage {
 impl BaseMessage for wa::Message {
     fn base_message(&self) -> &wa::Message {
         let mut current = self;
-        macro_rules! peel {
-            ($field:ident) => {
-                if let Some(inner) = current
-                    .$field
-                    .as_option()
-                    .and_then(|wrapper| wrapper.message.as_option())
-                {
-                    current = inner;
-                }
-            };
+        for _ in 0..8 {
+            let before = current as *const wa::Message;
+            macro_rules! peel {
+                ($field:ident) => {
+                    if let Some(inner) = current
+                        .$field
+                        .as_option()
+                        .and_then(|wrapper| wrapper.message.as_option())
+                    {
+                        current = inner;
+                    }
+                };
+            }
+            peel!(device_sent_message);
+            peel!(ephemeral_message);
+            peel!(view_once_message);
+            peel!(view_once_message_v2);
+            peel!(view_once_message_v2_extension);
+            peel!(document_with_caption_message);
+            peel!(edited_message);
+            peel!(limit_sharing_message);
+            peel!(group_mentioned_message);
+            peel!(spoiler_message);
+            peel!(bot_forwarded_message);
+            peel!(status_add_yours);
+            peel!(group_status_message);
+            peel!(group_status_message_v2);
+            peel!(question_message);
+            peel!(question_reply_message);
+            peel!(comment_message);
+            if std::ptr::eq(current, before) {
+                break;
+            }
         }
-        peel!(device_sent_message);
-        peel!(ephemeral_message);
-        peel!(view_once_message);
-        peel!(view_once_message_v2);
-        peel!(view_once_message_v2_extension);
-        peel!(document_with_caption_message);
-        peel!(edited_message);
         current
     }
 }
@@ -15398,7 +15501,11 @@ fn classify_base(base: &wa::Message) -> Option<Content> {
             preview,
         });
     }
-    if let Some(image) = base.image_message.as_option() {
+    if let Some(image) = base
+        .image_message
+        .as_option()
+        .or(base.instant_image_message.as_option())
+    {
         let parent = image
             .context_info
             .as_option()
@@ -15422,6 +15529,7 @@ fn classify_base(base: &wa::Message) -> Option<Content> {
         .video_message
         .as_option()
         .or(base.ptv_message.as_option())
+        .or(base.instant_video_message.as_option())
     {
         return Some(Content::Video {
             caption: non_empty(&video.caption),
@@ -15436,7 +15544,8 @@ fn classify_base(base: &wa::Message) -> Option<Content> {
             ),
             seconds: video.seconds,
             gif: video.gif_playback.unwrap_or(false),
-            note: base.video_message.as_option().is_none(),
+            note: base.video_message.as_option().is_none()
+                && base.instant_video_message.as_option().is_none(),
         });
     }
     if let Some(audio) = base.audio_message.as_option() {
@@ -15552,6 +15661,143 @@ fn classify_base(base: &wa::Message) -> Option<Content> {
         || group_status_mention(base)
     {
         return None;
+    }
+    if let Some(mention) = base.status_mention_message.as_option() {
+        if let Some(inner) = mention.message.as_option()
+            && let Some(content) = classify_base(inner.base_message())
+            && !matches!(content, Content::Unsupported { .. })
+        {
+            return Some(content);
+        }
+        return Some(Content::Text {
+            text: "📣 Mentioned in a status".to_owned(),
+            preview: None,
+        });
+    }
+    if let Some(child) = base
+        .associated_child_message
+        .as_option()
+        .and_then(|wrapper| wrapper.message.as_option())
+    {
+        use wa::message_association::AssociationType;
+        let assoc = base
+            .message_context_info
+            .as_option()
+            .and_then(|c| c.message_association.as_option())
+            .and_then(|a| a.association_type)
+            .or_else(|| {
+                child
+                    .message_context_info
+                    .as_option()
+                    .and_then(|c| c.message_association.as_option())
+                    .and_then(|a| a.association_type)
+            });
+        match assoc {
+            Some(
+                AssociationType::STICKER_ANNOTATION
+                | AssociationType::STATUS_NOTIFICATION
+                | AssociationType::STATUS_REACTION,
+            ) => return None,
+            Some(
+                AssociationType::STATUS_EXTERNAL_RESHARE
+                | AssociationType::STATUS_ADD_YOURS
+                | AssociationType::STATUS_ADD_YOURS_AI_IMAGINE
+                | AssociationType::STATUS_ADD_YOURS_DIWALI
+                | AssociationType::STATUS_LINK_ACTION
+                | AssociationType::STATUS_QUESTION
+                | AssociationType::STATUS_POLL,
+            ) => return classify_base(child.base_message()),
+            _ => {}
+        }
+    }
+    if let Some(quoted) = base.status_quoted_message.as_option() {
+        let text = non_empty(&quoted.text).unwrap_or_else(|| "🔁 Status reshare".to_owned());
+        return Some(Content::Text {
+            text,
+            preview: None,
+        });
+    }
+    if let Some(answer) = base.status_question_answer_message.as_option()
+        && let Some(text) = non_empty(&answer.text)
+    {
+        return Some(Content::Text {
+            text,
+            preview: None,
+        });
+    }
+    if let Some(response) = base.question_response_message.as_option()
+        && let Some(text) = non_empty(&response.text)
+    {
+        return Some(Content::Text {
+            text,
+            preview: None,
+        });
+    }
+    if let Some(sticker_int) = base.status_sticker_interaction_message.as_option()
+        && let Some(key) = non_empty(&sticker_int.sticker_key)
+    {
+        return Some(Content::Text {
+            text: key,
+            preview: None,
+        });
+    }
+    if let Some(invite) = base.newsletter_admin_invite_message.as_option() {
+        let mut parts = Vec::new();
+        if let Some(name) = non_empty(&invite.newsletter_name) {
+            parts.push(format!("📢 {name}"));
+        }
+        if let Some(caption) = non_empty(&invite.caption) {
+            parts.push(caption);
+        }
+        let text = if parts.is_empty() {
+            "📢 Channel invite".to_owned()
+        } else {
+            parts.join("\n")
+        };
+        return Some(Content::Text {
+            text,
+            preview: None,
+        });
+    }
+    if let Some(invite) = base.newsletter_follower_invite_message_v2.as_option() {
+        let mut parts = Vec::new();
+        if let Some(name) = non_empty(&invite.newsletter_name) {
+            parts.push(format!("📢 {name}"));
+        }
+        if let Some(caption) = non_empty(&invite.caption) {
+            parts.push(caption);
+        }
+        let text = if parts.is_empty() {
+            "📢 Channel invite".to_owned()
+        } else {
+            parts.join("\n")
+        };
+        return Some(Content::Text {
+            text,
+            preview: None,
+        });
+    }
+    if let Some(music) = base.music_message.as_option() {
+        let title = music
+            .embedded_music
+            .as_option()
+            .and_then(|m| non_empty(&m.title));
+        let author = music
+            .embedded_music
+            .as_option()
+            .and_then(|m| non_empty(&m.author));
+        let text = match (title, author) {
+            (Some(t), Some(a)) => format!("🎵 {t} — {a}"),
+            (Some(t), None) => format!("🎵 {t}"),
+            (None, Some(a)) => format!("🎵 {a}"),
+            (None, None) => non_empty(&music.song_uri)
+                .map(|u| format!("🎵 {u}"))
+                .unwrap_or_else(|| "🎵 Music".to_owned()),
+        };
+        return Some(Content::Text {
+            text,
+            preview: None,
+        });
     }
     if base.group_invite_message.is_set() {
         return unsupported("group invite");
@@ -15680,6 +15926,10 @@ fn hd_copy(base: &wa::Message) -> bool {
                 AssociationType::HD_IMAGE_DUAL_UPLOAD
                     | AssociationType::HD_VIDEO_DUAL_UPLOAD
                     | AssociationType::HEVC_VIDEO_DUAL_UPLOAD
+                    | AssociationType::AV1_VIDEO_DUAL_UPLOAD
+                    | AssociationType::STREAMED_HD_VIDEO_DUAL_UPLOAD
+                    | AssociationType::ORIGINAL_VIDEO_DUAL_UPLOAD
+                    | AssociationType::ORIGINAL_IMAGE_DUAL_UPLOAD
             )
         )
     };
