@@ -3926,3 +3926,18 @@ msgstr "لم تُسجّل مشاهدات بعد."
 
 msgid "Delivered · Read receipts hidden"
 msgstr "تم التسليم · إشعارات القراءة مخفية"
+
+msgid "Auto-save and display view-once photos, videos and voice notes locally without sending opened/played receipts."
+msgstr "حفظ وعرض الصور ومقاطع الفيديو والرسائل الصوتية ذات العرض لمرة واحدة محليًا تلقائيًا دون إرسال إشعارات فتح أو تشغيل."
+
+msgid "Optional (off by default): pair as an Android Tablet so WhatsApp servers deliver live View-Once media instead of empty desktop stubs. Requires logging out and scanning QR once; non-standard device identity carries a small account risk."
+msgstr "اختياري (مغلق افتراضيًا): الاقتران كجهاز Android Tablet حتى ترسل خوادم WhatsApp وسائط العرض لمرة واحدة مباشرةً بدلًا من رسائل سطح المكتب الفارغة. يتطلب تسجيل الخروج ومسح QR مرة واحدة؛ هوية الجهاز غير القياسية تحمل مخاطرة محدودة على الحساب."
+
+msgid "Not sent: view-once mode is available for one photo or video at a time."
+msgstr "لم تُرسَل: وضع العرض لمرة واحدة متاح لصورة واحدة أو فيديو واحد في كل مرة."
+
+msgid "The recipient can open this video only once, on their phone."
+msgstr "لا يمكن للمستلم فتح هذا الفيديو إلا مرة واحدة على هاتفه."
+
+msgid "Send as view-once voice message"
+msgstr "إرسال كرسالة صوتية للعرض مرة واحدة"

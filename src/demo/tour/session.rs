@@ -237,6 +237,7 @@ pub fn respond(app: &mut App) {
             Command::SendVoice {
                 chat,
                 samples,
+                view_once: _,
                 quoting,
             } => {
                 let path = app.dirs.media_cache_dir().join("tour-voice.ogg");

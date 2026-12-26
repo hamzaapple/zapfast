@@ -1729,12 +1729,12 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
             let unsent_voice = app
                 .unsent_voice
                 .as_ref()
-                .filter(|(unsent, _)| *unsent == chat.id)
-                .map(|(_, samples)| samples.len());
-            if let Some(samples) = unsent_voice
+                .filter(|(unsent, _, _)| *unsent == chat.id)
+                .map(|(_, samples, view_once)| (samples.len(), *view_once));
+            if let Some((samples, voice_view_once)) = unsent_voice
                 && app.editing.is_none()
             {
-                unsent_voice_strip(app, ui, samples);
+                unsent_voice_strip(app, ui, samples, voice_view_once);
             }
             if app.editing.is_some() {
                 edit_strip(app, ui);
@@ -2602,7 +2602,7 @@ const SUGGESTION_INSET: i8 = 4;
 /// A suggestion row's corners, concentric with the list's.
 const SUGGESTION_ROW_RADIUS: f32 = (STRIP_RADIUS as i8 - SUGGESTION_INSET) as f32;
 
-fn unsent_voice_strip(app: &mut App, ui: &mut egui::Ui, samples: usize) {
+fn unsent_voice_strip(app: &mut App, ui: &mut egui::Ui, samples: usize, view_once: bool) {
     let palette = app.palette;
     let seconds = (samples as f64 / f64::from(crate::voice::RATE))
         .round()
@@ -2614,6 +2614,9 @@ fn unsent_voice_strip(app: &mut App, ui: &mut egui::Ui, samples: usize) {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             theme::icon(ui, Icon::Mic, 16.0, palette.danger);
+            if view_once {
+                theme::icon(ui, Icon::ViewOnce, 15.0, palette.accent);
+            }
             theme::text(ui, &label, theme::semibold(12.5), palette.danger);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let button = theme::icon_button(
@@ -6300,6 +6303,25 @@ fn bubble_frame(
                         theme::semibold(11.0),
                         palette.accent,
                     );
+                    if let Some(path) = message
+                        .content
+                        .media()
+                        .and_then(|media| media.path.as_ref())
+                        && theme::icon_button(
+                            ui,
+                            Icon::Download,
+                            12.0,
+                            palette.accent,
+                            palette.text,
+                            crate::i18n::gettext(view.locale, "Save as…").as_ref(),
+                        )
+                        .clicked()
+                    {
+                        actions.push(Action::SaveAttachmentAs {
+                            path: path.clone(),
+                            name: attachment_name(&message.content, path),
+                        });
+                    }
                 }
             });
             ui.add_space(2.0);
@@ -9834,7 +9856,28 @@ fn content(
                     theme::icon(ui, Icon::Smartphone, 14.0, palette.dim);
                 },
                 |ui| {
-                    theme::text(ui, text, theme::regular(13.5), palette.secondary);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        theme::text(ui, text, theme::regular(13.5), palette.secondary);
+                        if *view_once {
+                            let label = gettext(view.locale, "Fetch from phone");
+                            if theme::soft_button(
+                                ui,
+                                &palette,
+                                Some(Icon::Refresh),
+                                label.as_ref(),
+                                false,
+                            )
+                            .clicked()
+                            {
+                                actions.push(Action::FetchViewOnce {
+                                    chat: view.chat.id.clone(),
+                                    message: message.id.clone(),
+                                    timestamp: message.timestamp,
+                                });
+                            }
+                        }
+                    });
                 },
             );
             None
@@ -13283,9 +13326,9 @@ fn recording_strip(app: &mut App, ui: &mut egui::Ui) {
                 theme::tabular(fastframe_fonts::Weight::Medium, 14.0),
                 palette.text,
             );
-            // Recent audio levels, newest on the right against send.
+            // Recent audio levels, newest on the right against view-once & send.
             let spacing = ui.spacing().item_spacing.x;
-            let wave_width = (ui.available_width() - button - spacing).max(0.0);
+            let wave_width = (ui.available_width() - button * 2.0 - spacing * 2.0).max(0.0);
             let (rect, _) = ui.allocate_exact_size(vec2(wave_width, 28.0), Sense::hover());
             ui.ctx()
                 .data_mut(|data| data.insert_temp(recording_wave_id(), rect));
@@ -13300,6 +13343,25 @@ fn recording_strip(app: &mut App, ui: &mut egui::Ui) {
                     1.0,
                     palette.accent,
                 );
+            }
+            let vo_selected = app.recording_view_once;
+            let (vo_fill, vo_hover, vo_icon) = if vo_selected {
+                (palette.accent, palette.accent_hover, palette.on_accent)
+            } else {
+                (palette.surface, palette.surface_hover, palette.secondary)
+            };
+            if theme::circle_button(
+                ui,
+                Icon::ViewOnce,
+                button,
+                vo_fill,
+                vo_hover,
+                vo_icon,
+                crate::i18n::gettext(app.locale, "Send as view-once voice message").as_ref(),
+            )
+            .clicked()
+            {
+                app.actions.push(Action::SetRecordingViewOnce(!vo_selected));
             }
             if theme::circle_button(
                 ui,
@@ -16054,10 +16116,25 @@ fn view_once_button(app: &App, ui: &mut egui::Ui) -> egui::Response {
         };
         theme::paint_icon(ui, Icon::ViewOnce, rect, 24.0, color);
     }
-    response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(crate::i18n::gettext(
+    let is_video = matches!(
+        app.pending.as_slice(),
+        [crate::app::Staged {
+            item: crate::app::Pending::File(path),
+            ..
+        }] if crate::app::Pending::is_view_once_video_file(path)
+    );
+    let tip = if is_video {
+        crate::i18n::gettext(
+            app.locale,
+            "The recipient can open this video only once, on their phone.",
+        )
+    } else {
+        crate::i18n::gettext(
             app.locale,
             "The recipient can open this photo only once, on their phone.",
-        ))
+        )
+    };
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tip)
 }

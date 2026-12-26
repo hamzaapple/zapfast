@@ -1497,6 +1497,7 @@ pub async fn run(
         forward_queue: None,
         keep_revoked: local_settings.keep_revoked_messages,
         open_view_once: local_settings.open_view_once,
+        view_once_companion: local_settings.view_once_companion_mode,
     };
     worker.load_state();
     worker.backfill();
@@ -1943,6 +1944,8 @@ struct Worker {
     keep_revoked: bool,
     /// Unwrap incoming view-once media locally whenever the media payload arrives.
     open_view_once: bool,
+    /// Optional: link as an Android Tablet companion so WhatsApp servers fan out View-Once media.
+    view_once_companion: bool,
     /// Private content may reach the UI.
     privacy_ready: bool,
     /// Phone lock state is known to be mirrored in the archive.
@@ -3648,6 +3651,7 @@ impl Worker {
             }
         };
         let mut restored_chats = HashSet::new();
+        let mut restored_messages = Vec::new();
         for (chat, id, raw) in rows {
             let Ok(message) = wa::Message::decode_from_slice(&raw) else {
                 continue;
@@ -3655,23 +3659,56 @@ impl Worker {
             let Some((content, true)) = classify_for(&message, true) else {
                 continue;
             };
-            let Ok(Some(existing)) = self.archive.message(&chat, &id) else {
-                continue;
-            };
+            let base = message.base_message();
+            let thumb = thumbnail_of(base);
+            let mentions = self.mentions_of(&recorded_mention_ids(base));
             if self
                 .archive
-                .set_content(&chat, &id, &content, existing.edited)
+                .set_derived(
+                    &chat,
+                    &id,
+                    &content,
+                    &mentions,
+                    thumb.as_deref(),
+                    forwarded_of(base),
+                )
                 .is_ok()
             {
                 let _ = self.archive.mark_view_once(&chat, &id);
-                restored_chats.insert(chat);
+                restored_chats.insert(chat.clone());
+                restored_messages.push((chat, id));
             }
         }
         if !restored_chats.is_empty() {
+            for (chat, id) in &restored_messages {
+                self.emit_message(chat, id);
+            }
             for chat in &restored_chats {
                 self.emit_message_flags(chat);
             }
             self.emit_chats();
+        }
+        self.pump_view_once_downloads();
+    }
+
+    /// Immediately downloads recent unwrapped view-once media in the background
+    /// (AyuGram-style retention) so files are cached before WhatsApp expires them
+    /// or the primary phone opens and clears them.
+    fn pump_view_once_downloads(&mut self) {
+        if !self.open_view_once || self.connected_client().is_none() {
+            return;
+        }
+        // WhatsApp View-Once media expires on servers after 14 days.
+        let since = crate::util::now().saturating_sub(14 * 86_400);
+        let pending = match self.archive.undownloaded_view_once_media(since, 16) {
+            Ok(rows) => rows,
+            Err(error) => {
+                log::warn!("could not query undownloaded view-once media: {error}");
+                return;
+            }
+        };
+        for (chat, id) in pending {
+            self.download_media(chat, id, None, false);
         }
     }
 
@@ -4049,13 +4086,21 @@ impl Worker {
             None => builder
                 .with_transport_factory(crate::transport::HappyEyeballsTransportFactory::new()),
         };
+        let (os_name, platform_type) = if self.view_once_companion {
+            (
+                "Android Tablet".to_owned(),
+                wa::device_props::PlatformType::ANDROID_TABLET,
+            )
+        } else {
+            (device_name(), wa::device_props::PlatformType::DESKTOP)
+        };
         let bot = builder
             // WhatsApp reads the linked-device name, version, and icon at pairing.
             .with_device_props(
                 DevicePropsOverride::new()
-                    .with_os(device_name())
+                    .with_os(os_name)
                     .with_version(app_version())
-                    .with_platform_type(wa::device_props::PlatformType::DESKTOP),
+                    .with_platform_type(platform_type),
             )
             .with_event_handler(UiEvents {
                 sender,
@@ -5133,6 +5178,7 @@ impl Worker {
                 self.recover_link_previews();
                 let _ = self.archive.retry_poll_votes();
                 self.pump_poll_votes();
+                self.pump_view_once_downloads();
                 if let Some(client) = self.client.clone() {
                     let me = self.me_pn.clone().and_then(|pn| Self::jid_of(&pn));
                     let commands = self.commands.clone();
@@ -6501,6 +6547,8 @@ impl Worker {
                 Err(_) => false,
             };
         let id = row.id.clone();
+        let needs_view_once_download =
+            is_view_once && row.content.media().is_some_and(|media| media.path.is_none());
         self.archive_list_message(
             list,
             row,
@@ -6511,6 +6559,12 @@ impl Worker {
         if is_view_once {
             let _ = self.archive.mark_view_once(&chat, &id);
             self.emit_message_flags(&chat);
+            if needs_view_once_download
+                && self.open_view_once
+                && self.connected_client().is_some()
+            {
+                self.download_media(chat.clone(), id.clone(), None, false);
+            }
         }
         if sent_elsewhere {
             self.settle_early_receipts(&chat, &id);
@@ -7198,13 +7252,22 @@ impl Worker {
         let existing = self.archive.message(&chat, &message.id).ok().flatten();
         let is_new = existing.is_none();
         let mut message = message;
+        let mut raw = raw;
         // A duplicate delivery or a history replay reclassifies the same
         // message. Carry what the row already knew about its files over, or
         // the insert below replaces the content with a fresh classification
         // that has no downloaded path.
         if let Some(existing) = &existing {
-            message.content.keep_local_paths(&existing.content);
-            keep_live_location_notice(&mut message.content, existing);
+            if self.open_view_once && is_view_once_downgrade(&existing.content, &message.content) {
+                message.content = existing.content.clone();
+                if message.thumbnail.is_none() {
+                    message.thumbnail = existing.thumbnail.clone();
+                }
+                raw = None;
+            } else {
+                message.content.keep_local_paths(&existing.content);
+                keep_live_location_notice(&mut message.content, existing);
+            }
         }
         if let Err(error) = self.archive.insert_message(&message, raw.as_deref()) {
             log::warn!("could not store a message: {error}");
@@ -7878,9 +7941,12 @@ impl Worker {
                         row.content.keep_attachment_details(&existing.content);
                     }
                     keep_live_location_notice(&mut row.content, &existing);
-                    // A repeated original must not undo a later edit or revoke.
+                    // A repeated original must not undo a later edit or revoke,
+                    // nor downgrade already-unwrapped view-once media back to a stub.
                     if (existing.edited && !row.edited)
                         || matches!(existing.content, Content::Revoked)
+                        || (self.open_view_once
+                            && is_view_once_downgrade(&existing.content, &row.content))
                     {
                         let original =
                             std::mem::replace(&mut row.content, existing.content.clone());
@@ -8063,6 +8129,7 @@ impl Worker {
         }
         self.pump_poll_votes();
         self.pump_poll_history();
+        self.pump_view_once_downloads();
         for (id, _, _) in &filed {
             self.emit_chat(id);
         }
@@ -8645,6 +8712,43 @@ impl Worker {
             Command::ReplyStatus { id, sender, text } => self.reply_status(id, sender, text),
             Command::ReactStatus { id, sender, emoji } => self.react_status(id, sender, emoji),
             Command::FetchStatusMedia { id } => self.fetch_status_media(id),
+            Command::FetchViewOnce {
+                chat,
+                id,
+                timestamp,
+            } => {
+                if let (Some(client), Some(jid)) = (self.connected_client(), Self::jid_of(&chat)) {
+                    // Use standard official ON_DEMAND history sync (identical to ReloadHistory).
+                    // Anchor on a newer message in this chat when available; otherwise slice from
+                    // just past this message's timestamp so the phone includes it.
+                    let newer_anchor =
+                        self.archive
+                            .messages(&chat, None, 15)
+                            .ok()
+                            .and_then(|rows| {
+                                rows.into_iter()
+                                    .rev()
+                                    .find(|m| m.id != id && m.timestamp >= timestamp)
+                            });
+                    let (anchor_id, anchor_from_me, anchor_ts) = match newer_anchor {
+                        Some(anchor) => (anchor.id, anchor.from_me, anchor.timestamp),
+                        None => (String::new(), false, timestamp.saturating_add(60)),
+                    };
+                    tokio::spawn(async move {
+                        match client
+                            .fetch_message_history(&jid, &anchor_id, anchor_from_me, anchor_ts, 10)
+                            .await
+                        {
+                            Ok(req) => log::info!(
+                                "view-once on-demand history fetch sent (req={req}, anchor={anchor_id})"
+                            ),
+                            Err(err) => {
+                                log::warn!("view-once on-demand history fetch failed: {err}");
+                            }
+                        }
+                    });
+                }
+            }
             Command::TranscribeVoice {
                 chat,
                 id,
@@ -8855,9 +8959,11 @@ impl Worker {
             Command::SetLocalPrivacy {
                 keep_revoked,
                 open_view_once,
+                view_once_companion,
             } => {
                 self.keep_revoked = keep_revoked;
                 self.open_view_once = open_view_once;
+                self.view_once_companion = view_once_companion;
                 if open_view_once {
                     self.restore_view_once_media();
                 }
@@ -9960,8 +10066,9 @@ impl Worker {
             Command::SendVoice {
                 chat,
                 samples,
+                view_once,
                 quoting,
-            } => self.send_voice(chat, samples, quoting),
+            } => self.send_voice(chat, samples, view_once, quoting),
             Command::MarkPlayed {
                 chat,
                 message,
@@ -12281,11 +12388,13 @@ impl Worker {
         let media_key = base
             .image_message
             .as_option()
+            .or(base.instant_image_message.as_option())
             .and_then(|media| media.media_key.clone())
             .or_else(|| {
                 base.video_message
                     .as_option()
                     .or(base.ptv_message.as_option())
+                    .or(base.instant_video_message.as_option())
                     .and_then(|media| media.media_key.clone())
             })
             .or_else(|| {
@@ -12313,7 +12422,11 @@ impl Worker {
         };
         let mut fresh_base = base;
         let mut refreshed = move |direct: String| -> Option<Box<dyn Downloadable>> {
-            if let Some(media) = fresh_base.image_message.as_option_mut() {
+            if let Some(media) = fresh_base
+                .image_message
+                .as_option_mut()
+                .or(fresh_base.instant_image_message.as_option_mut())
+            {
                 media.direct_path = Some(direct);
                 media.url = None;
                 return Some(Box::new(media.clone()));
@@ -12322,6 +12435,7 @@ impl Worker {
                 .video_message
                 .as_option_mut()
                 .or(fresh_base.ptv_message.as_option_mut())
+                .or(fresh_base.instant_video_message.as_option_mut())
             {
                 media.direct_path = Some(direct);
                 media.url = None;
@@ -13708,7 +13822,7 @@ impl Worker {
                 || paths.len() != 1
                 || !paths
                     .first()
-                    .is_some_and(|path| crate::app::Pending::is_view_once_photo_file(path)))
+                    .is_some_and(|path| crate::app::Pending::is_view_once_file(path)))
         {
             self.refuse(
                 chat,
@@ -13764,6 +13878,7 @@ impl Worker {
                 name,
             );
             let locale = self.locale;
+            let keep_view_once_local = self.open_view_once;
 
             tokio::spawn(async move {
                 let outcome = async {
@@ -13797,13 +13912,21 @@ impl Worker {
                         .await?
                     };
                     if view_once {
-                        mark_view_once_photo(&mut prepared)?;
+                        mark_view_once_media(&mut prepared)?;
                     }
                     if uploading.cancelled() {
                         return Err(UPLOAD_CANCELLED.to_owned());
                     }
-                    quoted_outbound(
-                        &client, &chat, &me, &dir, prepared, caption, mentions, quote,
+                    quoted_outbound_with_view_once(
+                        &client,
+                        &chat,
+                        &me,
+                        &dir,
+                        prepared,
+                        caption,
+                        mentions,
+                        quote,
+                        keep_view_once_local,
                     )
                     .await
                 }
@@ -13892,6 +14015,7 @@ impl Worker {
             String::new(),
         );
         let locale = self.locale;
+        let keep_view_once_local = self.open_view_once;
 
         tokio::spawn(async move {
             let outcome = async {
@@ -13912,13 +14036,21 @@ impl Worker {
                 )
                 .await?;
                 if view_once {
-                    mark_view_once_photo(&mut prepared)?;
+                    mark_view_once_media(&mut prepared)?;
                 }
                 if uploading.cancelled() {
                     return Err(UPLOAD_CANCELLED.to_owned());
                 }
-                quoted_outbound(
-                    &client, &chat, &me, &dir, prepared, caption, mentions, quote,
+                quoted_outbound_with_view_once(
+                    &client,
+                    &chat,
+                    &me,
+                    &dir,
+                    prepared,
+                    caption,
+                    mentions,
+                    quote,
+                    keep_view_once_local,
                 )
                 .await
             }
@@ -13953,29 +14085,41 @@ impl Worker {
         });
     }
 
-    /// Encodes and sends an OGG/Opus voice message with optional quote.
+    /// Encodes and sends an OGG/Opus voice message with optional quote and view-once mode.
     fn send_voice(
         &mut self,
         chat: ChatId,
         samples: Vec<f32>,
+        view_once: bool,
         quoting: Option<crate::model::ReplyTarget>,
     ) {
         let (context, shown) = match self.quote_target(&chat, quoting.as_ref()) {
             Ok(Some((context, shown))) => (Some(Box::new(context)), Some(shown)),
             Ok(None) => (None, None),
             Err(reason) => {
-                self.refuse(chat, quoting, Unsent::Voice(samples), reason);
+                self.refuse(
+                    chat,
+                    quoting,
+                    Unsent::Voice { samples, view_once },
+                    reason,
+                );
                 return;
             }
         };
         let Some(client) = self.connected_client() else {
-            self.refuse(chat, quoting, Unsent::Voice(samples), Refusal::Offline);
+            self.refuse(
+                chat,
+                quoting,
+                Unsent::Voice { samples, view_once },
+                Refusal::Offline,
+            );
             return;
         };
         let commands = self.commands.clone();
         let dir = self.dirs.media_cache_dir();
         let me = self.me();
         let locale = self.locale;
+        let keep_view_once_local = self.open_view_once;
 
         tokio::spawn(async move {
             let outcome = async {
@@ -13990,8 +14134,21 @@ impl Worker {
                 })
                 .await
                 .map_err(|error| error.to_string())??;
-                let prepared = prepare_voice(&client, bytes, seconds, waveform, context).await?;
-                file_outbound(&client, &chat, &me, &dir, prepared, None, Vec::new()).await
+                let mut prepared = prepare_voice(&client, bytes, seconds, waveform, context).await?;
+                if view_once {
+                    mark_view_once_media(&mut prepared)?;
+                }
+                file_outbound_with_view_once(
+                    &client,
+                    &chat,
+                    &me,
+                    &dir,
+                    prepared,
+                    None,
+                    Vec::new(),
+                    keep_view_once_local,
+                )
+                .await
             }
             .await;
             match outcome {
@@ -14022,7 +14179,12 @@ impl Worker {
     }
 
     /// Sends a played receipt for an incoming voice message.
+    /// Never sends a played receipt for locally unwrapped view-once voice notes
+    /// so we neither reveal opening to the sender nor burn the phone copy.
     fn mark_played(&mut self, chat: ChatId, message: String, sender: String) {
+        if self.open_view_once && self.archive.is_view_once(&chat, &message) {
+            return;
+        }
         let (Some(client), Some(jid)) = (self.client.clone(), Self::jid_of(&chat)) else {
             return;
         };
@@ -14206,9 +14368,15 @@ impl Worker {
             return;
         };
         let expiration = self.apply_ephemeral(&chat, &mut message);
-        let raw = attachment_archive_raw(&message);
+        wrap_outgoing_view_once_voice(&mut message);
+        let is_view_once = message.is_view_once();
+        let raw = attachment_archive_raw(&message, self.open_view_once);
         let id = row.id.clone();
         self.store_message(row, Some(raw), None);
+        if is_view_once && self.open_view_once {
+            let _ = self.archive.mark_view_once(&chat, &id);
+            self.emit_message_flags(&chat);
+        }
         tokio::spawn(send_outgoing(
             client,
             self.commands.clone(),
@@ -16792,13 +16960,39 @@ async fn quoted_outbound(
     chat: &str,
     me: &str,
     dir: &Path,
-    mut prepared: Prepared,
+    prepared: Prepared,
     caption: Option<String>,
     mentions: Vec<String>,
     quote: Option<(wa::ContextInfo, Quoted)>,
 ) -> Result<(Message, Vec<u8>), String> {
+    quoted_outbound_with_view_once(client, chat, me, dir, prepared, caption, mentions, quote, false)
+        .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn quoted_outbound_with_view_once(
+    client: &Client,
+    chat: &str,
+    me: &str,
+    dir: &Path,
+    mut prepared: Prepared,
+    caption: Option<String>,
+    mentions: Vec<String>,
+    quote: Option<(wa::ContextInfo, Quoted)>,
+    keep_view_once_local: bool,
+) -> Result<(Message, Vec<u8>), String> {
     let shown = attach_quote(&mut prepared.message, quote)?;
-    let (mut row, raw) = file_outbound(client, chat, me, dir, prepared, caption, mentions).await?;
+    let (mut row, raw) = file_outbound_with_view_once(
+        client,
+        chat,
+        me,
+        dir,
+        prepared,
+        caption,
+        mentions,
+        keep_view_once_local,
+    )
+    .await?;
     row.quoted = shown;
     Ok((row, raw))
 }
@@ -16870,26 +17064,87 @@ fn add_mentions(message: &mut wa::Message, mentions: &[String]) {
     message.set_context_info(context);
 }
 
-/// Marks a prepared photo for WhatsApp's view-once send path. The protocol
-/// library recognizes this field when it builds the outgoing stanza metadata.
+/// Whether replacing `existing` with `incoming` would wipe out locally
+/// unwrapped view-once media with a bare view-once stub or placeholder.
+fn is_view_once_downgrade(existing: &Content, incoming: &Content) -> bool {
+    matches!(
+        existing,
+        Content::Image { .. } | Content::Video { .. } | Content::Audio { .. }
+    ) && matches!(
+        incoming,
+        Content::PhoneOnly {
+            view_once: true,
+            ..
+        } | Content::Unsupported { .. }
+    )
+}
+
+/// Marks a prepared photo, video, or voice note for WhatsApp's view-once send
+/// path. The protocol library recognizes this field when building stanza metadata.
+fn mark_view_once_media(prepared: &mut Prepared) -> Result<(), String> {
+    match &prepared.content {
+        Content::Image { .. } => {
+            let Some(image) = prepared.message.image_message.as_option_mut() else {
+                return Err("View once is only available for photos, videos, and voice messages".to_owned());
+            };
+            image.view_once = Some(true);
+            Ok(())
+        }
+        Content::Video { gif: false, .. } => {
+            let Some(video) = prepared.message.video_message.as_option_mut() else {
+                return Err("View once is only available for photos, videos, and voice messages".to_owned());
+            };
+            video.view_once = Some(true);
+            Ok(())
+        }
+        Content::Audio {
+            voice_note: true, ..
+        } => {
+            let Some(audio) = prepared.message.audio_message.as_option_mut() else {
+                return Err("View once is only available for photos, videos, and voice messages".to_owned());
+            };
+            audio.view_once = Some(true);
+            Ok(())
+        }
+        _ => Err("View once is only available for photos, videos, and voice messages".to_owned()),
+    }
+}
+
+/// Wraps an outgoing view-once PTT voice note in `view_once_message_v2_extension`
+/// so Android and iOS clients render it as a View-Once voice message while
+/// preserving its `context_info` (reply quote & disappearing expiration).
+fn wrap_outgoing_view_once_voice(message: &mut wa::Message) {
+    let is_view_once_voice = message
+        .audio_message
+        .as_option()
+        .is_some_and(|audio| audio.ptt == Some(true) && audio.view_once == Some(true));
+    if !is_view_once_voice {
+        return;
+    }
+    let inner = std::mem::take(message);
+    let mut wrapper = wa::message::FutureProofMessage::default();
+    wrapper.message = MessageField::some(inner);
+    message.view_once_message_v2_extension = MessageField::some(wrapper);
+}
+
+#[cfg(test)]
 fn mark_view_once_photo(prepared: &mut Prepared) -> Result<(), String> {
     if !matches!(&prepared.content, Content::Image { .. }) {
         return Err("View once is only available for photos".to_owned());
     }
-    let Some(image) = prepared.message.image_message.as_option_mut() else {
-        return Err("View once is only available for photos".to_owned());
-    };
-    image.view_once = Some(true);
-    Ok(())
+    mark_view_once_media(prepared)
 }
 
-/// Keeps the outgoing photo's thumbnail on the wire, but out of its local archive.
-/// Prepared attachments carry their photo directly in `image_message`.
-fn attachment_archive_raw(message: &wa::Message) -> Vec<u8> {
-    if message.is_view_once() {
+/// Keeps the outgoing media's thumbnail on the wire, and out of its local archive
+/// unless local view-once display is enabled.
+fn attachment_archive_raw(message: &wa::Message, keep_view_once_local: bool) -> Vec<u8> {
+    if message.is_view_once() && !keep_view_once_local {
         let mut archived = message.clone();
         if let Some(image) = archived.image_message.as_option_mut() {
             image.jpeg_thumbnail = None;
+        }
+        if let Some(video) = archived.video_message.as_option_mut() {
+            video.jpeg_thumbnail = None;
         }
         archived.encode_to_vec()
     } else {
@@ -16902,9 +17157,23 @@ pub(super) async fn file_outbound(
     chat: &str,
     me: &str,
     dir: &Path,
+    prepared: Prepared,
+    caption: Option<String>,
+    mentions: Vec<String>,
+) -> Result<(Message, Vec<u8>), String> {
+    file_outbound_with_view_once(client, chat, me, dir, prepared, caption, mentions, false).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn file_outbound_with_view_once(
+    client: &Client,
+    chat: &str,
+    me: &str,
+    dir: &Path,
     mut prepared: Prepared,
     caption: Option<String>,
     mentions: Vec<String>,
+    keep_view_once_local: bool,
 ) -> Result<(Message, Vec<u8>), String> {
     if let Some(caption) = caption.filter(|caption| !caption.trim().is_empty()) {
         match &mut prepared.content {
@@ -16926,10 +17195,19 @@ pub(super) async fn file_outbound(
     add_mentions(&mut prepared.message, &mentions);
     let id = client.generate_message_id().into_string();
     let mut content = prepared.content;
-    let thumbnail = if prepared.message.is_view_once() {
+    let thumbnail = if prepared.message.is_view_once() && !keep_view_once_local {
         let once = crate::model::OnceMedia::of(&content)
-            .filter(|kind| *kind == crate::model::OnceMedia::Photo)
-            .ok_or_else(|| "View once is only available for photos".to_owned())?;
+            .filter(|kind| {
+                matches!(
+                    kind,
+                    crate::model::OnceMedia::Photo
+                        | crate::model::OnceMedia::Video
+                        | crate::model::OnceMedia::Voice
+                )
+            })
+            .ok_or_else(|| {
+                "View once is only available for photos, videos, and voice messages".to_owned()
+            })?;
         content = Content::PhoneOnly {
             view_once: true,
             live_location: false,
@@ -21759,6 +22037,183 @@ mod tests {
     }
 
     #[test]
+    fn view_once_voice_wraps_in_v2_extension_after_ephemeral_and_preserves_meta() {
+        let mut msg = wa::Message::default();
+        msg.audio_message = MessageField::some({
+            let mut audio = wa::message::AudioMessage::default();
+            audio.ptt = Some(true);
+            audio.view_once = Some(true);
+            audio.mimetype = Some("audio/ogg; codecs=opus".into());
+            audio
+        });
+        assert_eq!(apply_ephemeral_expiration(&mut msg, Some(86_400)), Some(86_400));
+        wrap_outgoing_view_once_voice(&mut msg);
+        assert!(msg.audio_message.is_unset());
+        assert!(msg.view_once_message_v2_extension.is_set());
+        assert!(msg.is_view_once());
+        let inner_audio = msg.base_message().audio_message.as_option().unwrap();
+        assert_eq!(inner_audio.ptt, Some(true));
+        assert_eq!(inner_audio.view_once, Some(true));
+        assert_eq!(
+            inner_audio.context_info.as_option().and_then(|c| c.expiration),
+            Some(86_400)
+        );
+        let (content, is_vo) = classify_for(&msg, true).unwrap();
+        assert!(is_vo);
+        assert!(matches!(content, Content::Audio { voice_note: true, .. }));
+    }
+
+    #[test]
+    fn mark_view_once_media_supports_photo_video_and_voice_only() {
+        let mut video_ok = Prepared {
+            message: {
+                let mut m = wa::Message::default();
+                m.video_message = MessageField::some(wa::message::VideoMessage::default());
+                m
+            },
+            content: Content::Video {
+                caption: None,
+                media: media(Some(&"video/mp4".to_owned()), Some(10), Some(1), Some(1)),
+                seconds: Some(3),
+                gif: false,
+                note: false,
+            },
+            thumbnail: None,
+            bytes: vec![1, 2],
+            mime: "video/mp4".into(),
+            file_name: None,
+        };
+        mark_view_once_media(&mut video_ok).unwrap();
+        assert_eq!(
+            video_ok.message.video_message.as_option().unwrap().view_once,
+            Some(true)
+        );
+        assert!(video_ok.message.is_view_once());
+
+        let mut gif_rejected = Prepared {
+            message: {
+                let mut m = wa::Message::default();
+                m.video_message = MessageField::some(wa::message::VideoMessage::default());
+                m
+            },
+            content: Content::Video {
+                caption: None,
+                media: media(Some(&"video/mp4".to_owned()), Some(10), Some(1), Some(1)),
+                seconds: Some(3),
+                gif: true,
+                note: false,
+            },
+            thumbnail: None,
+            bytes: vec![1, 2],
+            mime: "video/mp4".into(),
+            file_name: None,
+        };
+        assert!(mark_view_once_media(&mut gif_rejected).is_err());
+
+        let mut voice_ok = Prepared {
+            message: {
+                let mut m = wa::Message::default();
+                m.audio_message = MessageField::some({
+                    let mut audio = wa::message::AudioMessage::default();
+                    audio.ptt = Some(true);
+                    audio
+                });
+                m
+            },
+            content: Content::Audio {
+                media: media(Some(&"audio/ogg; codecs=opus".to_owned()), Some(10), None, None),
+                seconds: Some(4),
+                voice_note: true,
+                waveform: vec![1; 64],
+            },
+            thumbnail: None,
+            bytes: vec![1, 2],
+            mime: "audio/ogg; codecs=opus".into(),
+            file_name: None,
+        };
+        mark_view_once_media(&mut voice_ok).unwrap();
+        assert_eq!(
+            voice_ok.message.audio_message.as_option().unwrap().view_once,
+            Some(true)
+        );
+        assert!(voice_ok.message.is_view_once());
+    }
+
+    #[test]
+    fn unwrapped_view_once_media_is_never_downgraded_and_restore_populates_thumbnail() {
+        let (mut worker, _events, _, _) = receipt_tests::worker();
+        worker.open_view_once = true;
+        let chat = "15551234567@s.whatsapp.net";
+        let now = crate::util::now();
+
+        let mut proto = wa::Message::default();
+        proto.view_once_message_v2 = MessageField::some({
+            let mut w = wa::message::FutureProofMessage::default();
+            w.message = MessageField::some({
+                let mut inner = wa::Message::default();
+                inner.image_message = MessageField::some({
+                    let mut img = wa::message::ImageMessage::default();
+                    img.mimetype = Some("image/jpeg".into());
+                    img.file_length = Some(42);
+                    img.jpeg_thumbnail = Some(vec![7, 8, 9]);
+                    img.view_once = Some(true);
+                    img
+                });
+                inner
+            });
+            w
+        });
+        let raw = proto.encode_to_vec();
+
+        // Store as a PhoneOnly placeholder with raw protobuf, then restore.
+        let placeholder = Message {
+            id: "vo-1".into(),
+            chat: chat.into(),
+            sender: chat.into(),
+            sender_name: None,
+            from_me: false,
+            timestamp: now,
+            content: Content::PhoneOnly {
+                view_once: true,
+                live_location: false,
+                once: Some(crate::model::OnceMedia::Photo),
+            },
+            status: Delivery::None,
+            delivered_at: None,
+            read_at: None,
+            quoted: None,
+            reactions: Vec::new(),
+            history_order: None,
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail: None,
+        };
+        worker.archive.insert_message(&placeholder, Some(&raw)).unwrap();
+        worker.restore_view_once_media();
+
+        let restored = worker.archive.message(chat, "vo-1").unwrap().unwrap();
+        assert!(matches!(restored.content, Content::Image { .. }));
+        assert_eq!(restored.thumbnail, Some(vec![7, 8, 9]));
+        assert!(worker.archive.is_view_once(chat, "vo-1"));
+        assert_eq!(
+            worker
+                .archive
+                .undownloaded_view_once_media(now - 60, 10)
+                .unwrap(),
+            vec![(chat.to_owned(), "vo-1".to_owned())]
+        );
+
+        // Now suppose a duplicate/late delivery arrives as a bare PhoneOnly stub:
+        // archive_message must NOT overwrite the restored view-once image.
+        worker.archive_message(placeholder, None, None, false);
+        let after = worker.archive.message(chat, "vo-1").unwrap().unwrap();
+        assert!(matches!(after.content, Content::Image { .. }));
+        assert_eq!(after.thumbnail, Some(vec![7, 8, 9]));
+        assert!(worker.archive.raw(chat, "vo-1").unwrap().is_some());
+    }
+
+    #[test]
     fn starting_over_keeps_the_old_archive_and_forgets_the_link() {
         let root = std::env::temp_dir().join(format!("zapfast-start-over-{}", std::process::id()));
         let dirs = crate::paths::AppDirs::under(&root);
@@ -24253,6 +24708,7 @@ mod receipt_tests {
             forward_queue: None,
             keep_revoked: false,
             open_view_once: false,
+            view_once_companion: false,
         };
         worker.archive.set_meta("me_pn", ME).unwrap();
         (worker, events_rx, inbox, wa_events)
@@ -28739,6 +29195,11 @@ mod receipt_tests {
             (
                 vec![PathBuf::from("clip.mp4")],
                 false,
+                Refusal::Offline,
+            ),
+            (
+                vec![PathBuf::from("clip.mov")],
+                false,
                 Refusal::UnsupportedViewOnce,
             ),
             (
@@ -28824,9 +29285,13 @@ mod receipt_tests {
                 Command::SendVoice {
                     chat: PEER.into(),
                     samples: vec![0.25; 8],
+                    view_once: false,
                     quoting: quoting.clone(),
                 },
-                Unsent::Voice(vec![0.25; 8]),
+                Unsent::Voice {
+                    samples: vec![0.25; 8],
+                    view_once: false,
+                },
             ),
             (
                 Command::SendFiles {

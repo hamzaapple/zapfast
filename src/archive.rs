@@ -2541,6 +2541,44 @@ impl Archive {
         Ok(())
     }
 
+    /// Whether a message is flagged locally as view-once media.
+    pub fn is_view_once(&self, chat: &str, id: &str) -> bool {
+        self.connection
+            .query_row(
+                "SELECT view_once FROM message_flags WHERE chat = ?1 AND id = ?2",
+                params![chat, id],
+                |row| row.get::<_, i64>(0),
+            )
+            .ok()
+            .is_some_and(|flag| flag != 0)
+    }
+
+    /// Recent unwrapped view-once media messages whose files have not been downloaded yet.
+    pub fn undownloaded_view_once_media(
+        &self,
+        since_timestamp: i64,
+        limit: usize,
+    ) -> Result<Vec<(String, String)>> {
+        let mut statement = self.connection.prepare(
+            "SELECT m.chat, m.id
+             FROM messages m
+             JOIN message_flags f ON f.chat = m.chat AND f.id = m.id
+             WHERE f.view_once = 1
+               AND m.raw IS NOT NULL
+               AND m.timestamp >= ?1
+               AND json_valid(m.content)
+               AND json_extract(m.content, '$.kind') IN ('image', 'video', 'audio')
+               AND json_extract(m.content, '$.media.path') IS NULL
+             ORDER BY m.timestamp DESC
+             LIMIT ?2",
+        )?;
+        let rows = statement.query_map(
+            params![since_timestamp, limit as i64],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        rows.collect()
+    }
+
     /// Returns `(deleted_remotely_ids, view_once_ids)` for one chat.
     pub fn message_flags(
         &self,

@@ -224,8 +224,9 @@ impl Worker {
             Command::SendVoice {
                 chat,
                 samples,
+                view_once,
                 quoting,
-            } => (chat, quoting, Unsent::Voice(samples)),
+            } => (chat, quoting, Unsent::Voice { samples, view_once }),
             Command::SendSticker { chat, quoting, .. }
             | Command::StickerMade {
                 chat: Some(chat),

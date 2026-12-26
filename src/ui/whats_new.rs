@@ -53,11 +53,11 @@ const HIGHLIGHTS: &[Highlight] = &[
     },
     Highlight {
         icon: Icon::ViewOnce,
-        badge: "Safe",
-        title_en: "Safe Local View-Once Display",
-        desc_en: "Passively displays any view-once photo or video that arrives with media locally — strictly protocol-safe with zero spoofed device identity and zero unauthorized server requests.",
-        title_ar: "عرض محلي آمن للـ View-Once",
-        desc_ar: "يعرض محلياً أي وسائط مشاهدة لمرة واحدة تصل معها بياناتها بدون أي انتحال لهوية جهاز أو طلبات مخالفة لسيرفر واتساب لحماية حسابك بالكامل.",
+        badge: "AyuGram",
+        title_en: "AyuGram-Style View-Once & Send Support",
+        desc_en: "Auto-saves incoming view-once media immediately before expiry, protects saved items from history overwrite, blocks played receipts on view-once voice notes, adds Fetch from phone + optional Android Tablet mode, and supports sending view-once photos, MP4 videos, and voice notes.",
+        title_ar: "عرض وحفظ وإرسال الـ View-Once مثل AyuGram",
+        desc_ar: "حفظ تلقائي فوري لوسائط العرض لمرة واحدة قبل انتهائها وحمايتها من المسح مع المزامنة، ومنع إرسال إيصال تشغيل الفويس، وزر «جلب من الهاتف» وخيار وضع تابلت أندرويد الاختياري، مع دعم إرسال صور وفيديوهات وفويس View-Once.",
     },
     Highlight {
         icon: Icon::Inbox,

@@ -4252,8 +4252,11 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
             "unsent-voice" => {
                 let chat = SAMPLES[0].id;
                 app.open_chat = Some(chat.to_owned());
-                app.unsent_voice =
-                    Some((chat.to_owned(), vec![0.0; crate::voice::RATE as usize * 6]));
+                app.unsent_voice = Some((
+                    chat.to_owned(),
+                    vec![0.0; crate::voice::RATE as usize * 6],
+                    false,
+                ));
             }
             // A photo of the album coming in, and a file going out.
             "transfers" => {
@@ -14929,7 +14932,7 @@ mod tests {
         let clip = vec![0.25; crate::voice::RATE as usize * 6];
         app.actions.push(crate::model::Action::OpenChat(other));
         render(&mut app, &ctx);
-        app.unsent_voice = Some((own.clone(), clip.clone()));
+        app.unsent_voice = Some((own.clone(), clip.clone(), false));
         let discard = |ctx: &egui::Context| {
             ctx.data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("unsent-voice-discard")))
         };
@@ -14969,7 +14972,7 @@ mod tests {
         );
         assert!(app.unsent_voice.is_none());
         // The strip's X discards a clip without sending it.
-        app.unsent_voice = Some((own, clip));
+        app.unsent_voice = Some((own, clip, false));
         render(&mut app, &ctx);
         let pos = discard(&ctx).unwrap().center();
         let click = |pressed| egui::Event::PointerButton {
@@ -15992,7 +15995,7 @@ mod tests {
     #[test]
     fn view_once_toggle_is_hidden_for_documents_batches_and_edits() {
         use crate::ui::focus::{Stop, control};
-        for kind in ["document", "batch", "video", "edit"] {
+        for kind in ["document", "batch", "unsupported_video", "edit"] {
             let mut app = app();
             apply_flags(&mut app, Some("view-once-off"));
             let path = match &app.pending[0].item {
@@ -16001,8 +16004,8 @@ mod tests {
             };
             match kind {
                 "document" => app.pending[0].item = crate::app::Pending::Document(path),
-                "video" => {
-                    app.pending[0].item = crate::app::Pending::File("/fixture/clip.mp4".into())
+                "unsupported_video" => {
+                    app.pending[0].item = crate::app::Pending::File("/fixture/clip.mov".into())
                 }
                 "batch" => {
                     app.stage(crate::app::Pending::File(path));
@@ -16015,6 +16018,14 @@ mod tests {
             render(&mut app, &ctx);
             assert!(control(&ctx, Stop::ViewOnce).is_none(), "{kind}");
         }
+        // Single MP4 video shows the View once toggle.
+        let mut app = app();
+        apply_flags(&mut app, Some("view-once-off"));
+        app.pending[0].item = crate::app::Pending::File("/fixture/clip.mp4".into());
+        let ctx = egui::Context::default();
+        app.attach(&ctx);
+        render(&mut app, &ctx);
+        assert!(control(&ctx, Stop::ViewOnce).is_some(), "mp4 video shows ViewOnce");
     }
 
     /// New contact with a blank name messages a formatted number without
