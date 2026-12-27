@@ -55,9 +55,9 @@ const HIGHLIGHTS: &[Highlight] = &[
         icon: Icon::ViewOnce,
         badge: "AyuGram",
         title_en: "AyuGram-Style View-Once & Send Support",
-        desc_en: "Auto-saves incoming view-once media immediately before expiry, protects saved items from history overwrite, blocks played receipts on view-once voice notes, adds Fetch from phone + optional Android Tablet mode, and supports sending view-once photos, MP4 videos, and voice notes.",
+        desc_en: "Auto-saves unopened view-once photos, videos, and voice notes synced upon linking (sent beforehand) before expiry without opened/played receipts, protects saved items from overwrite, adds inline Save As, and supports sending view-once photos, MP4 videos, and voice notes. (Live view-once sent after linking is withheld by WhatsApp servers.)",
         title_ar: "عرض وحفظ وإرسال الـ View-Once مثل AyuGram",
-        desc_ar: "حفظ تلقائي فوري لوسائط العرض لمرة واحدة قبل انتهائها وحمايتها من المسح مع المزامنة، ومنع إرسال إيصال تشغيل الفويس، وزر «جلب من الهاتف» وخيار وضع تابلت أندرويد الاختياري، مع دعم إرسال صور وفيديوهات وفويس View-Once.",
+        desc_ar: "يحفظ ويعرض تلقائيًا صور وفيديوهات وفويسات العرض لمرة واحدة غير المفتوحة التي أُرسلت قبل الربط بمجرد مزامنة السجل عند الربط (دون إرسال إشعار فتح أو تشغيل)، مع زر «حفظ باسم…» وحماية من المسح، ودعم إرسال صور وفيديوهات MP4 وفويسات View-Once. (ملاحظة: وسائط View-Once المباشرة المرسلة بعد الربط تحجبها خوادم واتساب عن الأجهزة المرتبطة).",
     },
     Highlight {
         icon: Icon::Inbox,

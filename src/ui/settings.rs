@@ -664,12 +664,10 @@ fn sections(app: &App) -> Vec<Section> {
             if response.changed() {
                 app.account_mut().settings.keep_revoked_messages = value;
                 let open_view_once = app.account().settings.open_view_once;
-                let view_once_companion = app.account().settings.view_once_companion_mode;
                 app.account_mut().mark_settings_dirty();
                 app.backend.send(crate::backend::Command::SetLocalPrivacy {
                     keep_revoked: value,
                     open_view_once,
-                    view_once_companion,
                 });
             }
         },
@@ -678,7 +676,7 @@ fn sections(app: &App) -> Vec<Section> {
         translated(locale, "Open view-once media locally"),
         translated(
             locale,
-            "Auto-save and display view-once photos, videos and voice notes locally without sending opened/played receipts.",
+            "Auto-save and display view-once photos, videos and voice notes without opened/played receipts. Unopened view-once media sent before linking downloads automatically on initial sync; live view-once sent while already linked is withheld by WhatsApp servers.",
         ),
         move |ui, app| {
             let mut value = app.account().settings.open_view_once;
@@ -686,34 +684,10 @@ fn sections(app: &App) -> Vec<Section> {
             if response.changed() {
                 app.account_mut().settings.open_view_once = value;
                 let keep_revoked = app.account().settings.keep_revoked_messages;
-                let view_once_companion = app.account().settings.view_once_companion_mode;
                 app.account_mut().mark_settings_dirty();
                 app.backend.send(crate::backend::Command::SetLocalPrivacy {
                     keep_revoked,
                     open_view_once: value,
-                    view_once_companion,
-                });
-            }
-        },
-    );
-    privacy.row(
-        translated(locale, "Android Tablet companion mode (View-Once)"),
-        translated(
-            locale,
-            "Optional (off by default): pair as an Android Tablet so WhatsApp servers deliver live View-Once media instead of empty desktop stubs. Requires logging out and scanning QR once; non-standard device identity carries a small account risk.",
-        ),
-        move |ui, app| {
-            let mut value = app.account().settings.view_once_companion_mode;
-            let response = widgets::switch(ui, &mut value);
-            if response.changed() {
-                app.account_mut().settings.view_once_companion_mode = value;
-                let keep_revoked = app.account().settings.keep_revoked_messages;
-                let open_view_once = app.account().settings.open_view_once;
-                app.account_mut().mark_settings_dirty();
-                app.backend.send(crate::backend::Command::SetLocalPrivacy {
-                    keep_revoked,
-                    open_view_once,
-                    view_once_companion: value,
                 });
             }
         },

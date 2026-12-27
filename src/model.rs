@@ -4500,12 +4500,6 @@ pub enum Action {
     SetPendingViewOnce(bool),
     /// Sends the voice message currently being recorded as a WhatsApp view-once voice note.
     SetRecordingViewOnce(bool),
-    /// Requests recent chat history from the primary phone to try recovering a View-Once stub.
-    FetchViewOnce {
-        chat: ChatId,
-        message: String,
-        timestamp: i64,
-    },
     /// Opens the cropper on a staged picture.
     EditPicture(crate::app::AttachmentId),
     /// Keeps the crop and the turn, replacing the staged picture.
